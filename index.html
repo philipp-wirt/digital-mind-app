@@ -51,6 +51,13 @@ nav button.on{color:var(--acc)}
 .seg button.on{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.1)}
 #preview{max-width:100%;border-radius:10px;margin-top:8px;display:none}
 .hidden{display:none!important}
+.todo{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.todo:first-child{border-top:0}
+.todo input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--acc)}
+.todo.done span{color:var(--mut);text-decoration:line-through}
+.tgroup summary{font-weight:600;padding:8px 0;cursor:pointer}
+.tgroup summary small{color:var(--mut);font-weight:400}
+.addrow{display:flex;gap:8px;margin-top:10px}.addrow input{flex:1}.addrow button{flex:none;padding:10px 16px}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px}
 @keyframes s{to{transform:rotate(360deg)}}
 </style>
@@ -69,6 +76,11 @@ nav button.on{color:var(--acc)}
       <button class="big" data-go="erfassen" data-kind="neu"><span>➕</span>Neu</button>
       <button class="big" data-go="erfassen" data-kind="foto"><span>📷</span>Foto</button>
       <button class="big" data-go="reflexion"><span>🪞</span>Reflexion</button>
+    </div>
+    <div class="card"><h2>Todos</h2>
+      <div id="todos-heute"><span class="spin"></span></div>
+      <div class="addrow"><input id="todo-neu" placeholder="Neues Todo …"><button id="todo-add">＋</button></div>
+      <div id="todos-projekte" style="margin-top:10px"></div>
     </div>
     <div class="card"><h2>Briefing</h2><div id="briefing" class="md"><span class="spin"></span></div>
       <div class="row"><button class="sec" id="btn-briefing">Aktuellen Stand anfordern</button></div>
@@ -113,7 +125,7 @@ nav button.on{color:var(--acc)}
       <input id="s-token" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off">
       <div class="row"><button id="s-save">Speichern und testen</button></div>
       <p class="mut" id="s-msg">Der Token bleibt nur auf diesem Gerät gespeichert.</p>
-      <p class="mut">App-Version 5</p>
+      <p class="mut">App-Version 6</p>
     </div>
     <div class="card"><h2>Neues Briefing per Knopf</h2>
       <p class="mut">Optional: Workflow-Datei im Repo, die der Knopf „Aktuellen Stand anfordern“ startet (Termine, Fristen, offene Top 3, ohne Claude).</p>
@@ -222,7 +234,7 @@ function md(src) {
     let m;
     if (!line.trim() || /^\s*-\s*$/.test(line)) { close(); continue; }
     if ((m = line.match(/^(#{1,6})\s+(.*)/))) { close(); out += `<h3>${inline(m[2])}</h3>`; continue; }
-    if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== "ul") { close(); out += "<ul>"; list = "ul"; } out += `<li>${inline(m[1])}</li>`; continue; }
+    if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== "ul") { close(); out += "<ul>"; list = "ul"; } out += `<li>${inline(m[1].replace(/^\[ \]\s*/, "☐ ").replace(/^\[[xX]\]\s*/, "☑ "))}</li>`; continue; }
     if ((m = line.match(/^\s*\d+\.\s+(.*)/))) { if (list !== "ol") { close(); out += "<ol>"; list = "ol"; } out += `<li>${inline(m[1])}</li>`; continue; }
     close(); out += `<p>${inline(line)}</p>`;
   }
@@ -283,6 +295,7 @@ async function loadHeute() {
     $("#heute").innerHTML = h.length ? h.map(([n, s]) => `<h3>${n}</h3>${md(s)}`).join("") : '<p class="mut">Noch nichts.</p>';
     loadImages($("#heute"));
   }
+  loadTodos(j);
   const offen = rf ? section(rf.text, "Offen") : "";
   $("#rf-card").classList.toggle("hidden", !offen || /nichts offen/i.test(offen));
   if (offen) $("#rueckfragen").innerHTML = md(offen);
@@ -297,6 +310,79 @@ $("#btn-briefing").onclick = async () => {
   } catch (e) { $("#briefing-note").textContent = e.status === 403 ? "Der Token darf keine Workflows starten (Recht „Actions: Read and write“ fehlt)." : e.message; }
   b.disabled = false;
 };
+
+// ---------- Todos ----------
+// Alle "- [ ]"-Zeilen aus Tagesnotiz, Inbox und aktiven Projekten. Abhaken = "- [x] … ✅ JJJJ-MM-TT".
+const TODO_RE = /^(\s*[-*]\s+\[)([ xX])(\]\s+)(.*)$/;
+function todosIn(text) {
+  const out = [];
+  text.split("\n").forEach((l, i) => { const m = l.match(TODO_RE); if (m) out.push({ line: l, done: m[2] !== " ", text: m[4].replace(/\s*✅\s*\d{4}-\d{2}-\d{2}\s*$/, "") }); });
+  return out;
+}
+function todoHtml(path, t) {
+  return `<label class="todo${t.done ? " done" : ""}"><input type="checkbox" ${t.done ? "checked" : ""} data-path="${esc(path)}" data-line="${esc(t.line)}"><span>${inline(t.text)}</span></label>`;
+}
+async function toggleTodo(cb) {
+  const path = cb.dataset.path, orig = cb.dataset.line, done = cb.checked;
+  cb.disabled = true;
+  try {
+    let newLine;
+    await editFile(path, t => {
+      const lines = t.split("\n"), i = lines.indexOf(orig);
+      if (i < 0) throw new Error("Das Todo hat sich inzwischen geändert. Bitte neu laden.");
+      const m = lines[i].match(TODO_RE);
+      const body = m[4].replace(/\s*✅\s*\d{4}-\d{2}-\d{2}\s*$/, "");
+      newLine = `${m[1]}${done ? "x" : " "}${m[3]}${body}${done ? ` ✅ ${today()}` : ""}`;
+      lines[i] = newLine;
+      return lines.join("\n");
+    }, `App: Todo ${done ? "erledigt" : "wieder offen"}`);
+    cb.dataset.line = newLine;
+    cb.parentElement.classList.toggle("done", done);
+    toast(done ? "Erledigt ✓" : "Wieder offen");
+  } catch (e) { cb.checked = !done; toast(e.message); }
+  cb.disabled = false;
+}
+function bindTodos(el) { el.querySelectorAll("input[type=checkbox][data-path]").forEach(cb => cb.onchange = () => toggleTodo(cb)); }
+async function loadTodos(journal) {
+  const inbox = await readFile("00 Inbox/Inbox.md").catch(() => null);
+  const heute = [];
+  if (journal) todosIn(journal.text).forEach(t => heute.push(todoHtml(journalPath(), t)));
+  if (inbox) todosIn(inbox.text).filter(t => !t.done).forEach(t => heute.push(todoHtml("00 Inbox/Inbox.md", t)));
+  const h = $("#todos-heute");
+  h.innerHTML = heute.length ? heute.join("") : '<p class="mut">Für heute nichts offen.</p>';
+  bindTodos(h);
+  // Projekte (ruhende/abgegebene/abgeschlossene auslassen), einklappbar
+  const pBox = $("#todos-projekte");
+  try {
+    const files = (await listDir("01 Projekte")).filter(f => f.type === "file" && f.name.endsWith(".md"));
+    const notes = await Promise.all(files.map(f => readFile(`01 Projekte/${f.name}`).then(r => ({ f, r })).catch(() => null)));
+    const groups = notes.filter(n => n && n.r).map(({ f, r }) => {
+      const st = (r.text.match(/^status:\s*(.*)$/m) || [])[1] || "";
+      if (/ruhend|abgegeben|abgeschlossen|erledigt/i.test(st)) return null;
+      const open = todosIn(r.text).filter(t => !t.done);
+      if (!open.length) return null;
+      const path = `01 Projekte/${f.name}`;
+      return `<details class="tgroup"><summary>${esc(f.name.replace(/\.md$/, ""))} <small>${open.length} offen</small></summary>${open.map(t => todoHtml(path, t)).join("")}</details>`;
+    }).filter(Boolean);
+    pBox.innerHTML = groups.length ? `<h3 class="mut" style="font-size:13px;margin:6px 0">Projekte</h3>${groups.join("")}` : "";
+    bindTodos(pBox);
+  } catch { pBox.innerHTML = ""; }
+}
+$("#todo-add").onclick = async () => {
+  const txt = $("#todo-neu").value.trim().replace(/\s*\n\s*/g, " ");
+  if (!txt) return;
+  const b = $("#todo-add"); b.disabled = true;
+  try {
+    await editFile("00 Inbox/Inbox.md", t => {
+      const lines = t.replace(/\s*$/, "").split("\n"), entry = `- [ ] ${txt}`;
+      if (/^\s*-\s*$/.test(lines[lines.length - 1])) lines[lines.length - 1] = entry; else lines.push(entry);
+      return lines.join("\n") + "\n";
+    }, "App: neues Todo");
+    $("#todo-neu").value = ""; toast("Todo angelegt ✓"); loadHeute();
+  } catch (e) { toast(e.message); }
+  b.disabled = false;
+};
+$("#todo-neu").addEventListener("keydown", e => { if (e.key === "Enter") $("#todo-add").click(); });
 
 // ---------- Ansicht: Reflexion ----------
 let refl = null;
