@@ -113,6 +113,7 @@ nav button.on{color:var(--acc)}
       <input id="s-token" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off">
       <div class="row"><button id="s-save">Speichern und testen</button></div>
       <p class="mut" id="s-msg">Der Token bleibt nur auf diesem Gerät gespeichert.</p>
+      <p class="mut" style="font-size:12px">App-Version 5</p>
     </div>
     <div class="card"><h2>Neues Briefing per Knopf</h2>
       <p class="mut">Optional: Workflow-Datei im Repo, die der Knopf „Aktuellen Stand anfordern“ startet (Termine, Fristen, offene Top 3, ohne Claude).</p>
@@ -132,6 +133,15 @@ nav button.on{color:var(--acc)}
 <script>
 "use strict";
 // ---------- Einstellungen ----------
+async function diagnose() {
+  const c = cfg();
+  try {
+    const u = await fetch("https://api.github.com/user", { cache: "no-store", headers: { Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github+json" } });
+    if (u.status === 401) return "Der Token wird von GitHub nicht akzeptiert (falsch kopiert oder gelöscht?).";
+    if (u.ok) { const j = await u.json(); return `Token gehört zu ${j.login}, hat aber keinen Zugriff auf ${c.repo}. Beim Token unter „Repository access“ das Repo auswählen und als Resource owner ${c.repo.split("/")[0]} wählen.`; }
+    return `Repository nicht gefunden (GitHub ${u.status}).`;
+  } catch (e) { return "Keine Verbindung zu GitHub: " + e.message; }
+}
 const store = {
   get(k, d = "") { try { return localStorage.getItem("dm." + k) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem("dm." + k, v); } catch {} }
@@ -424,7 +434,7 @@ $("#s-save").onclick = async () => {
   store.set("token", $("#s-token").value.trim());
   store.set("wf", $("#s-wf").value.trim() || "abendbriefing.yml");
   $("#s-msg").textContent = "Teste …";
-  try { const r = await gh(""); $("#s-msg").textContent = r ? `Verbunden mit ${r.full_name} ✓` : "Repository nicht gefunden. Name oder Token-Rechte prüfen."; if (r) show("heute"); }
+  try { const r = await gh(""); $("#s-msg").textContent = r ? `Verbunden mit ${r.full_name} ✓` : await diagnose(); if (r) show("heute"); }
   catch (e) { $("#s-msg").textContent = e.message; }
 };
 
