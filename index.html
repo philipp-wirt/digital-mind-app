@@ -83,7 +83,8 @@ nav button.on{color:var(--acc)}
       <div id="todos-projekte" style="margin-top:10px"></div>
     </div>
     <div class="card"><h2>Briefing</h2><div id="briefing" class="md"><span class="spin"></span></div>
-      <div class="row"><button class="sec" id="btn-briefing">Aktuellen Stand anfordern</button></div>
+      <div class="row"><button id="btn-briefing">Neues Briefing (mit Mails)</button></div>
+      <div class="row"><button class="sec" id="btn-stand">Schnell-Update ohne Claude</button></div>
       <div id="briefing-note" class="mut"></div>
     </div>
     <div class="card hidden" id="ab-card"><h2>Abendbriefing / aktueller Stand</h2><div id="abend" class="md"></div></div>
@@ -125,11 +126,7 @@ nav button.on{color:var(--acc)}
       <input id="s-token" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off">
       <div class="row"><button id="s-save">Speichern und testen</button></div>
       <p class="mut" id="s-msg">Der Token bleibt nur auf diesem Gerät gespeichert.</p>
-      <p class="mut">App-Version 6</p>
-    </div>
-    <div class="card"><h2>Neues Briefing per Knopf</h2>
-      <p class="mut">Optional: Workflow-Datei im Repo, die der Knopf „Aktuellen Stand anfordern“ startet (Termine, Fristen, offene Top 3, ohne Claude).</p>
-      <label>Workflow-Datei</label><input id="s-wf" placeholder="abendbriefing.yml" autocapitalize="off">
+      <p class="mut">App-Version 7</p>
     </div>
   </section>
 </main>
@@ -152,8 +149,7 @@ const store = {
 const cfg = () => ({
   repo: store.get("repo", "philipp-wirt/digital-mind"),
   branch: store.get("branch", "main"),
-  token: store.get("token"),
-  wf: store.get("wf", "abendbriefing.yml")
+  token: store.get("token")
 });
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -300,14 +296,49 @@ async function loadHeute() {
   $("#rf-card").classList.toggle("hidden", !offen || /nichts offen/i.test(offen));
   if (offen) $("#rueckfragen").innerHTML = md(offen);
 }
+async function dispatch(wf, inputs) {
+  return gh(`actions/workflows/${wf}/dispatches`, { method: "POST", body: JSON.stringify({ ref: cfg().branch, ...(inputs ? { inputs } : {}) }) });
+}
+const note = t => { $("#briefing-note").textContent = t; };
+function dispatchError(e) { note(e.status === 403 ? "Der Token darf keine Workflows starten (Recht „Actions: Read and write“ fehlt)." : e.message); }
+// Kluges Briefing: GitHub Action stößt die Claude-Routine an, die App wartet, bis sich ## Briefing ändert.
+const BTN = "Neues Briefing (mit Mails)";
+let warte = null;
 $("#btn-briefing").onclick = async () => {
   const b = $("#btn-briefing"); b.disabled = true;
+  const fertig = t => { clearInterval(warte); b.disabled = false; b.textContent = BTN; note(t); };
   try {
-    const r = await gh(`actions/workflows/${encodeURIComponent(cfg().wf)}/dispatches`, { method: "POST", body: JSON.stringify({ ref: cfg().branch, inputs: { force: "true" } }) });
-    $("#briefing-note").textContent = r === null
-      ? "Der Workflow ist im Repo noch nicht eingerichtet. Bis dahin siehst du hier das letzte Briefing."
-      : "Angefordert. Der aktuelle Stand erscheint in ein bis zwei Minuten hier (↻ zum Neuladen) und per Push.";
-  } catch (e) { $("#briefing-note").textContent = e.status === 403 ? "Der Token darf keine Workflows starten (Recht „Actions: Read and write“ fehlt)." : e.message; }
+    const vorher = await readFile(journalPath()).then(f => f ? section(f.text, "Briefing") : "").catch(() => "");
+    const start = Date.now();
+    if ((await dispatch("briefing-jetzt.yml")) === null) { fertig("Der Workflow briefing-jetzt.yml fehlt noch im Repo."); return; }
+    b.innerHTML = '<span class="spin"></span> Briefing wird erstellt …';
+    note("Claude liest Mails, Kalender und Vault. Das dauert meist 2 bis 5 Minuten. Du kannst die App solange zumachen, das Briefing kommt auch per Push.");
+    clearInterval(warte);
+    let n = 0;
+    warte = setInterval(async () => {
+      n++;
+      try {
+        if (n === 2) { // nach ~40 s: ist die Action gescheitert (z. B. Secrets fehlen)?
+          const runs = await gh("actions/workflows/briefing-jetzt.yml/runs?per_page=1");
+          const r = runs && runs.workflow_runs && runs.workflow_runs[0];
+          if (r && r.conclusion === "failure" && Date.parse(r.created_at) > start - 60000) {
+            fertig("Anstoßen hat nicht geklappt. Meist fehlen die Secrets ROUTINE_FIRE_URL / ROUTINE_FIRE_TOKEN im Repo."); return;
+          }
+        }
+        const f = await readFile(journalPath());
+        const jetzt = f ? section(f.text, "Briefing") : "";
+        if (jetzt && jetzt !== vorher) { fertig("Neues Briefing ist da ✓"); toast("Neues Briefing ✓"); loadHeute(); }
+        else if (n >= 24) fertig("Dauert länger als üblich. Das Briefing kommt trotzdem per Push, dann ↻ tippen.");
+      } catch {}
+    }, 20000);
+  } catch (e) { fertig(""); dispatchError(e); }
+};
+$("#btn-stand").onclick = async () => {
+  const b = $("#btn-stand"); b.disabled = true;
+  try {
+    const r = await dispatch("abendbriefing.yml", { force: "true" });
+    note(r === null ? "Der Workflow abendbriefing.yml fehlt im Repo." : "Angefordert. Termine, Fristen und Top 3 stehen in ein bis zwei Minuten unter „Abendbriefing / aktueller Stand“ (↻ zum Neuladen).");
+  } catch (e) { dispatchError(e); }
   b.disabled = false;
 };
 
@@ -503,13 +534,11 @@ $("#send").onclick = async () => {
 };
 
 // ---------- Einstellungen ----------
-function fillSettings() { const c = cfg(); $("#s-repo").value = c.repo; $("#s-branch").value = c.branch; $("#s-token").value = c.token; $("#s-wf").value = c.wf; }
-$("#s-wf").onchange = () => store.set("wf", $("#s-wf").value.trim() || "abendbriefing.yml");
+function fillSettings() { const c = cfg(); $("#s-repo").value = c.repo; $("#s-branch").value = c.branch; $("#s-token").value = c.token; }
 $("#s-save").onclick = async () => {
   store.set("repo", $("#s-repo").value.trim() || "philipp-wirt/digital-mind");
   store.set("branch", $("#s-branch").value.trim() || "main");
   store.set("token", $("#s-token").value.trim());
-  store.set("wf", $("#s-wf").value.trim() || "abendbriefing.yml");
   $("#s-msg").textContent = "Teste …";
   try { const r = await gh(""); $("#s-msg").textContent = r ? `Verbunden mit ${r.full_name} ✓` : `Repository ${cfg().repo} nicht gefunden (GitHub 404). Prüfe beim Token: Resource owner = philipp-wirt und unter „Only select repositories“ digital-mind ausgewählt.`; if (r) show("heute"); }
   catch (e) { $("#s-msg").textContent = e.message; }
