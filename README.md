@@ -1,23 +1,26 @@
-# Digital Mind – iPhone-App
+# Digital Mind – iPhone app
 
-Kleine Web-App (PWA) für den Vault. Liest und schreibt über die GitHub-API direkt in `philipp-wirt/digital-mind`. Kein eigener Server.
+Small web app (PWA) for the vault. Reads and writes directly into `philipp-wirt/digital-mind` via the GitHub API. No server of its own.
 
-## Funktionen
-- **Heute:** Briefing aus der Tagesnotiz (`05 Journal/JJJJ-MM-TT.md`, Abschnitt `## Briefing`), heute Erledigtes und Notiertes, offene Eingang-Rückfragen.
-- **Erfassen:** Erledigt, Neu (→ `00 Inbox/Inbox.md`), Gedanke, Foto (→ `00 Inbox/Bilder/`, verkleinert auf 1600 px).
-- **Reflexion:** neueste Wochenreflexion, Antworten direkt in die `**Antwort:**`-Zeilen.
-- **Aktuellen Stand anfordern:** startet `.github/workflows/abendbriefing.yml` (ohne Claude, schreibt `## Abendbriefing` in die Tagesnotiz). Das kluge Morgenbriefing kommt weiter von Claude um 8:00.
-- **Abendbriefing:** wird als eigene Karte angezeigt, sobald es in der Tagesnotiz steht.
+## Features
+- **Today:** briefing from the daily note (`05 Journal/YYYY-MM-DD.md`, section `## Briefing`), what was done and noted today, todos, open intake questions.
+- **Capture:** Done, New (→ `00 Inbox/Inbox.md`), Thought, Photo (→ `00 Inbox/Images/`, shrunk to 1600 px).
+- **Reflection:** newest weekly reflection, answers go directly into the `**Answer:**` lines.
+- **New briefing (with mail):** starts `.github/workflows/briefing-now.yml`, which triggers the Claude morning briefing routine via its API trigger (secrets `ROUTINE_FIRE_URL`, `ROUTINE_FIRE_TOKEN`). The app waits until the new briefing is in the daily note.
+- **Quick update without Claude:** starts `.github/workflows/evening-briefing.yml` (events, deadlines, top 3).
+- **Evening briefing:** shown as its own card as soon as it is in the daily note.
 
-## Einrichtung aufs iPhone
-1. **Token anlegen:** github.com → Settings → Developer settings → Fine-grained tokens → *Generate new token*.
+Since version 8 the app is in English and also understands the old German vault layout (`01 Projekte`, `06 Reflexion`, `## Heute`, `**Antwort:**`, old workflow names), so it works before and after the vault migration.
+
+## Setting it up on the iPhone
+1. **Create a token:** github.com → Settings → Developer settings → Fine-grained tokens → *Generate new token*.
    Repository access: *Only select repositories* → `digital-mind`.
-   Permissions: *Contents: Read and write* (für den Briefing-Knopf zusätzlich *Actions: Read and write*). Ablaufdatum z. B. 1 Jahr.
-2. App-Adresse in **Safari** öffnen → Teilen → **Zum Home-Bildschirm**.
-3. App öffnen → Einstellungen → Token einfügen → *Speichern und testen*.
+   Permissions: *Contents: Read and write* (for the briefing button additionally *Actions: Read and write*). Expiry e.g. 1 year.
+2. Open the app address in **Safari** → Share → **Add to Home Screen**.
+3. Open the app → Settings → paste the token → *Save and test*.
 
-Der Token liegt nur im Speicher der App auf dem iPhone, nie im Vault.
+The token only lives in the app's storage on the iPhone, never in the vault.
 
 ## Hosting
-Statische Dateien (`index.html`, `sw.js`, `manifest.webmanifest`, Icons). GitHub Pages geht für private Repos nur mit GitHub Pro,
-deshalb liegt die App zusätzlich in einem eigenen öffentlichen Repo ohne Vault-Daten.
+Static files (`index.html`, `sw.js`, `manifest.webmanifest`, icons). GitHub Pages only works for private repos with GitHub Pro,
+so the app also lives in its own public repo without vault data (`philipp-wirt/digital-mind-app`).
