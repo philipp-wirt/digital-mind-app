@@ -168,7 +168,7 @@ const encPath = p => p.split("/").map(encodeURIComponent).join("/");
 async function gh(path, opts = {}) {
   const c = cfg();
   if (!c.token) throw new Error("Kein Token. Bitte in den Einstellungen eintragen.");
-  const r = await fetch(`https://api.github.com/repos/${c.repo}/${path}`, {
+  const r = await fetch(`https://api.github.com/repos/${c.repo}${path ? "/" + path : ""}`, {
     ...opts,
     cache: "no-store",
     headers: { Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) }
