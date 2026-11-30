@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mind">
+<meta name="theme-color" content="#14161c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Digital Mind</title>
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--fg:#1c1c1e;--mut:#6e6e73;--acc:#5b5bd6;--ok:#2f9e5b;--line:#e3e3e8;--warn:#c2410c}
+@media (prefers-color-scheme:dark){:root{--bg:#14161c;--card:#1f2229;--fg:#f2f2f5;--mut:#9a9aa3;--acc:#8b8bf5;--ok:#4ade80;--line:#2c2f38;--warn:#fb923c}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:28px;margin:0;letter-spacing:-.02em}
+header small{display:block;color:var(--mut);font-size:13px}
+main{padding:0 16px calc(env(safe-area-inset-bottom) + 90px);max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;margin:12px 0;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 8px}
+.md h1,.md h2,.md h3{font-size:17px;margin:14px 0 6px;text-transform:none;letter-spacing:0;color:var(--fg)}
+.md p{margin:6px 0}.md ul,.md ol{margin:4px 0;padding-left:22px}.md li{margin:3px 0}
+.md a,.wl{color:var(--acc);text-decoration:none}
+.md code{background:var(--line);border-radius:5px;padding:0 4px;font-size:14px}
+.md img{max-width:100%;border-radius:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+button,.btn{font:inherit;border:0;border-radius:12px;padding:12px 14px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+button.sec{background:var(--card);color:var(--fg);border:1px solid var(--line)}
+button:disabled{opacity:.5}
+.big{padding:16px;font-size:16px;text-align:left;display:flex;gap:10px;align-items:center}
+.big span{font-size:22px}
+input,textarea,select{font:inherit;width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--fg)}
+textarea{min-height:70px;resize:vertical}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 0 calc(env(safe-area-inset-bottom) + 6px);z-index:5}
+nav button{flex:1;background:none;color:var(--mut);font-size:11px;font-weight:500;padding:4px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button b{font-size:21px;font-weight:400}
+nav button.on{color:var(--acc)}
+.q{border-top:1px solid var(--line);padding:12px 0}.q:first-of-type{border-top:0}
+.q .ctx{color:var(--mut);font-size:14px;margin:4px 0 8px}
+.saved{color:var(--ok);font-size:13px}
+.mut{color:var(--mut);font-size:14px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 80px);transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+#toast.show{opacity:1}
+.seg{display:flex;background:var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;background:none;color:var(--fg);padding:8px 4px;font-size:14px;font-weight:500;border-radius:8px}
+.seg button.on{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+#preview{max-width:100%;border-radius:10px;margin-top:8px;display:none}
+.hidden{display:none!important}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title">Heute</h1><small id="sub"></small></div>
+  <button class="sec" id="reload" aria-label="Neu laden" style="padding:8px 12px">↻</button>
+</header>
+
+<main>
+  <!-- Heute -->
+  <section id="v-heute">
+    <div class="grid">
+      <button class="big" data-go="erfassen" data-kind="erledigt"><span>✅</span>Erledigt</button>
+      <button class="big" data-go="erfassen" data-kind="neu"><span>➕</span>Neu</button>
+      <button class="big" data-go="erfassen" data-kind="foto"><span>📷</span>Foto</button>
+      <button class="big" data-go="reflexion"><span>🪞</span>Reflexion</button>
+    </div>
+    <div class="card"><h2>Briefing</h2><div id="briefing" class="md"><span class="spin"></span></div>
+      <div class="row"><button class="sec" id="btn-briefing">Aktuellen Stand anfordern</button></div>
+      <div id="briefing-note" class="mut"></div>
+    </div>
+    <div class="card hidden" id="ab-card"><h2>Abendbriefing / aktueller Stand</h2><div id="abend" class="md"></div></div>
+    <div class="card"><h2>Heute erledigt und notiert</h2><div id="heute" class="md"></div></div>
+    <div class="card hidden" id="rf-card"><h2>Eingang: offene Rückfragen</h2><div id="rueckfragen" class="md"></div></div>
+  </section>
+
+  <!-- Reflexion -->
+  <section id="v-reflexion" class="hidden">
+    <div class="card"><div id="refl-head" class="mut"></div><div id="refl"></div></div>
+  </section>
+
+  <!-- Erfassen -->
+  <section id="v-erfassen" class="hidden">
+    <div class="card">
+      <div class="seg" id="kind">
+        <button data-k="erledigt">Erledigt</button><button data-k="neu">Neu</button><button data-k="gedanke">Gedanke</button><button data-k="foto">Foto</button>
+      </div>
+      <div id="f-foto" class="hidden">
+        <label>Foto</label>
+        <input type="file" id="file" accept="image/*">
+        <img id="preview" alt="">
+      </div>
+      <label id="txt-label">Was hast du erledigt?</label>
+      <textarea id="txt" placeholder=""></textarea>
+      <div class="row"><button id="send">Speichern</button></div>
+      <p class="mut" id="kind-hint"></p>
+    </div>
+    <div class="card"><h2>Zuletzt gespeichert</h2><div id="log" class="mut">Noch nichts.</div></div>
+  </section>
+
+  <!-- Einstellungen -->
+  <section id="v-einst" class="hidden">
+    <div class="card">
+      <h2>Verbindung zu GitHub</h2>
+      <label>Repository</label><input id="s-repo" placeholder="philipp-wirt/digital-mind" autocapitalize="off" autocorrect="off">
+      <label>Branch</label><input id="s-branch" placeholder="main" autocapitalize="off">
+      <label>Token (fine-grained, nur dieses Repo, Contents: Read and write)</label>
+      <input id="s-token" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off">
+      <div class="row"><button id="s-save">Speichern und testen</button></div>
+      <p class="mut" id="s-msg">Der Token bleibt nur auf diesem Gerät gespeichert.</p>
+    </div>
+    <div class="card"><h2>Neues Briefing per Knopf</h2>
+      <p class="mut">Optional: Workflow-Datei im Repo, die der Knopf „Aktuellen Stand anfordern“ startet (Termine, Fristen, offene Top 3, ohne Claude).</p>
+      <label>Workflow-Datei</label><input id="s-wf" placeholder="abendbriefing.yml" autocapitalize="off">
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-v="heute" class="on"><b>☀︎</b>Heute</button>
+  <button data-v="erfassen"><b>✎</b>Erfassen</button>
+  <button data-v="reflexion"><b>☾</b>Reflexion</button>
+  <button data-v="einst"><b>⚙︎</b>Einstellungen</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+"use strict";
+// ---------- Einstellungen ----------
+const store = {
+  get(k, d = "") { try { return localStorage.getItem("dm." + k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("dm." + k, v); } catch {} }
+};
+const cfg = () => ({
+  repo: store.get("repo", "philipp-wirt/digital-mind"),
+  branch: store.get("branch", "main"),
+  token: store.get("token"),
+  wf: store.get("wf", "abendbriefing.yml")
+});
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
+
+// ---------- Datum (Europe/Rome) ----------
+const TZ = "Europe/Rome";
+function parts(d = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("de-DE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(d).map(x => [x.type, x.value]));
+  return p;
+}
+function today() { const p = parts(); return `${p.year}-${p.month}-${p.day}`; }
+function hhmm() { const p = parts(); return `${p.hour}:${p.minute}`; }
+function ddmm() { const p = parts(); return `${p.day}.${p.month}.`; }
+function stamp() { const p = parts(); return `${p.year}-${p.month}-${p.day}-${p.hour}${p.minute}${p.second}`; }
+function longDate() { return new Intl.DateTimeFormat("de-DE", { timeZone: TZ, weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date()); }
+
+// ---------- GitHub-API ----------
+const enc = new TextEncoder(), dec = new TextDecoder();
+function b64encBytes(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); }
+const b64enc = str => b64encBytes(enc.encode(str));
+const b64dec = b64 => dec.decode(Uint8Array.from(atob(b64.replace(/\n/g, "")), c => c.charCodeAt(0)));
+const encPath = p => p.split("/").map(encodeURIComponent).join("/");
+
+async function gh(path, opts = {}) {
+  const c = cfg();
+  if (!c.token) throw new Error("Kein Token. Bitte in den Einstellungen eintragen.");
+  const r = await fetch(`https://api.github.com/repos/${c.repo}/${path}`, {
+    ...opts,
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) }
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) { let m = ""; try { m = (await r.json()).message; } catch {} const e = new Error(`GitHub ${r.status}: ${m}`); e.status = r.status; throw e; }
+  return r.status === 204 ? {} : r.json();
+}
+async function readFile(path) {
+  const j = await gh(`contents/${encPath(path)}?ref=${encodeURIComponent(cfg().branch)}`);
+  if (!j) return null;
+  return { text: b64dec(j.content), sha: j.sha };
+}
+async function listDir(path) { return (await gh(`contents/${encPath(path)}?ref=${encodeURIComponent(cfg().branch)}`)) || []; }
+async function putFile(path, contentB64, message, sha) {
+  const body = { message, content: contentB64, branch: cfg().branch };
+  if (sha) body.sha = sha;
+  return gh(`contents/${encPath(path)}`, { method: "PUT", body: JSON.stringify(body) });
+}
+// Liest, ändert und schreibt zurück. Bei Konflikt (Mac hat gerade gepusht) einmal neu versuchen.
+async function editFile(path, fn, message, fallback) {
+  for (let i = 0; i < 3; i++) {
+    const f = await readFile(path);
+    const before = f ? f.text : (fallback ? fallback() : "");
+    const after = fn(before);
+    if (after === before) return;
+    try { await putFile(path, b64enc(after), message, f && f.sha); return; }
+    catch (e) { if (![409, 422].includes(e.status) || i === 2) throw e; }
+  }
+}
+
+// ---------- Markdown (klein, reicht für den Vault) ----------
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function inline(s) {
+  s = esc(s);
+  s = s.replace(/!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, (_, f) => `<img data-src="${f}" alt="${f}">`);
+  s = s.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a, b) => `<span class="wl">${b || a}</span>`);
+  s = s.replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  s = s.replace(/(^|[^*])\*([^*]+)\*/g, "$1<i>$2</i>").replace(/(^|\W)_([^_]+)_(?=\W|$)/g, "$1<i>$2</i>");
+  return s;
+}
+function md(src) {
+  let out = "", list = null;
+  const close = () => { if (list) { out += `</${list}>`; list = null; } };
+  for (const raw of src.split("\n")) {
+    const line = raw.replace(/\s+$/, "");
+    let m;
+    if (!line.trim() || /^\s*-\s*$/.test(line)) { close(); continue; }
+    if ((m = line.match(/^(#{1,6})\s+(.*)/))) { close(); out += `<h3>${inline(m[2])}</h3>`; continue; }
+    if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== "ul") { close(); out += "<ul>"; list = "ul"; } out += `<li>${inline(m[1])}</li>`; continue; }
+    if ((m = line.match(/^\s*\d+\.\s+(.*)/))) { if (list !== "ol") { close(); out += "<ol>"; list = "ol"; } out += `<li>${inline(m[1])}</li>`; continue; }
+    close(); out += `<p>${inline(line)}</p>`;
+  }
+  close();
+  return out;
+}
+function stripFront(t) { return t.replace(/^---\n[\s\S]*?\n---\n?/, ""); }
+function section(text, name) {
+  const lines = stripFront(text).split("\n");
+  const i = lines.findIndex(l => new RegExp(`^##\\s+${name}\\s*$`).test(l));
+  if (i < 0) return "";
+  let j = i + 1; while (j < lines.length && !/^##\s/.test(lines[j])) j++;
+  return lines.slice(i + 1, j).join("\n").trim();
+}
+// Bilder aus dem privaten Repo nachladen (brauchen den Token)
+async function loadImages(el) {
+  for (const img of el.querySelectorAll("img[data-src]")) {
+    const name = img.dataset.src;
+    const path = name.includes("/") ? name : `00 Inbox/Bilder/${name}`;
+    try {
+      const j = await gh(`contents/${encPath(path)}?ref=${encodeURIComponent(cfg().branch)}`);
+      if (j && j.content) img.src = `data:image/jpeg;base64,${j.content.replace(/\n/g, "")}`;
+    } catch {}
+  }
+}
+
+// ---------- Tagesnotiz ----------
+const journalPath = () => `05 Journal/${today()}.md`;
+function newJournal() {
+  const d = today(), l = longDate();
+  return `---\ntyp: journal\ndatum: ${d}\nerstellt: ${d}\ntags: [journal]\n---\n# ${l[0].toUpperCase() + l.slice(1)}\n\n## Briefing\n- \n\n## Heute\n- \n\n## Gedanken\n- \n\n## Gelernt\n- \n`;
+}
+// Fügt eine Zeile ans Ende eines ##-Abschnitts an (ersetzt den leeren Platzhalter "- ")
+function appendToSection(text, name, entry) {
+  const lines = text.split("\n");
+  let i = lines.findIndex(l => new RegExp(`^##\\s+${name}\\s*$`).test(l));
+  if (i < 0) { return text.replace(/\s*$/, "") + `\n\n## ${name}\n${entry}\n`; }
+  let j = i + 1; while (j < lines.length && !/^##\s/.test(lines[j])) j++;
+  let k = j; while (k > i + 1 && !lines[k - 1].trim()) k--;
+  if (k > i + 1 && /^\s*-\s*$/.test(lines[k - 1])) { lines[k - 1] = entry; }
+  else lines.splice(k, 0, entry);
+  return lines.join("\n");
+}
+
+// ---------- Ansicht: Heute ----------
+async function loadHeute() {
+  $("#sub").textContent = longDate();
+  const [j, rf] = await Promise.all([readFile(journalPath()), readFile("00 Inbox/Eingang Rückfragen.md").catch(() => null)]);
+  if (!j) {
+    $("#briefing").innerHTML = '<p class="mut">Für heute gibt es noch keine Tagesnotiz. Das Morgenbriefing kommt um 8:00.</p>';
+    $("#heute").innerHTML = '<p class="mut">Noch nichts.</p>';
+  } else {
+    $("#briefing").innerHTML = md(section(j.text, "Briefing")) || '<p class="mut">Noch kein Briefing.</p>';
+    const ab = section(j.text, "Abendbriefing");
+    $("#ab-card").classList.toggle("hidden", !ab || ab === "-");
+    if (ab) $("#abend").innerHTML = md(ab);
+    const h = ["Heute", "Gedanken", "Gelernt"].map(n => [n, section(j.text, n)]).filter(([, s]) => s && s !== "-");
+    $("#heute").innerHTML = h.length ? h.map(([n, s]) => `<h3>${n}</h3>${md(s)}`).join("") : '<p class="mut">Noch nichts.</p>';
+    loadImages($("#heute"));
+  }
+  const offen = rf ? section(rf.text, "Offen") : "";
+  $("#rf-card").classList.toggle("hidden", !offen || /nichts offen/i.test(offen));
+  if (offen) $("#rueckfragen").innerHTML = md(offen);
+}
+$("#btn-briefing").onclick = async () => {
+  const b = $("#btn-briefing"); b.disabled = true;
+  try {
+    const r = await gh(`actions/workflows/${encodeURIComponent(cfg().wf)}/dispatches`, { method: "POST", body: JSON.stringify({ ref: cfg().branch, inputs: { force: "true" } }) });
+    $("#briefing-note").textContent = r === null
+      ? "Der Workflow ist im Repo noch nicht eingerichtet. Bis dahin siehst du hier das letzte Briefing."
+      : "Angefordert. Der aktuelle Stand erscheint in ein bis zwei Minuten hier (↻ zum Neuladen) und per Push.";
+  } catch (e) { $("#briefing-note").textContent = e.status === 403 ? "Der Token darf keine Workflows starten (Recht „Actions: Read and write“ fehlt)." : e.message; }
+  b.disabled = false;
+};
+
+// ---------- Ansicht: Reflexion ----------
+let refl = null;
+async function loadReflexion() {
+  const files = (await listDir("06 Reflexion")).map(f => f.name).filter(n => /^\d{4}-W\d{2}\.md$/.test(n)).sort();
+  const box = $("#refl");
+  if (!files.length) { box.innerHTML = '<p class="mut">Noch keine Wochenreflexion.</p>'; return; }
+  const name = files[files.length - 1];
+  const f = await readFile(`06 Reflexion/${name}`);
+  refl = { path: `06 Reflexion/${name}`, name };
+  $("#refl-head").textContent = `Wochenreflexion ${name.replace(".md", "")}`;
+  const lines = f.text.split("\n");
+  // Fragen: nummerierte Zeile, darunter (eingerückt) "- **Antwort:** …"
+  const qs = [];
+  lines.forEach((l, i) => {
+    const m = l.match(/^\s*-\s*\*\*Antwort:\*\*\s?(.*)$/);
+    if (!m) return;
+    let q = i - 1; while (q >= 0 && !/^\d+\.\s/.test(lines[q])) q--;
+    qs.push({ line: i, answer: m[1].trim(), question: q >= 0 ? lines[q].replace(/^\d+\.\s*/, "") : "" });
+  });
+  const rb = section(f.text, "Rückblick auf letzte Woche");
+  const wp = section(f.text, "Was ist passiert");
+  box.innerHTML =
+    (rb ? `<details class="md"><summary class="mut">Rückblick auf letzte Woche</summary>${md(rb)}</details>` : "") +
+    (wp ? `<details class="md"><summary class="mut">Was ist passiert</summary>${md(wp)}</details>` : "") +
+    (qs.length ? qs.map((q, n) => {
+      const m = q.question.match(/^\*\*(.+?)\*\*\s*(.*)$/);
+      return `<div class="q"><div class="md"><b>${n + 1}. ${inline(m ? m[1] : q.question)}</b></div>
+        ${m && m[2] ? `<div class="ctx md">${inline(m[2])}</div>` : ""}
+        <textarea data-line="${q.line}" placeholder="Deine Antwort …">${esc(q.answer)}</textarea>
+        <div class="row"><button data-save="${q.line}">Antwort speichern</button></div><div class="saved" id="ok-${q.line}"></div></div>`;
+    }).join("") : '<p class="mut">In dieser Reflexion gibt es keine Antwortfelder.</p>');
+  box.querySelectorAll("button[data-save]").forEach(b => b.onclick = () => saveAnswer(+b.dataset.save, b));
+}
+async function saveAnswer(lineNo, btn) {
+  const ta = $(`textarea[data-line="${lineNo}"]`);
+  let val = ta.value.replace(/\s*\n\s*/g, " ").trim();
+  if (val && !/\(\d{1,2}\.\d{1,2}\.\)$/.test(val)) val += ` (${ddmm()})`;
+  btn.disabled = true;
+  try {
+    await editFile(refl.path, t => {
+      const lines = t.split("\n");
+      const m = lines[lineNo] && lines[lineNo].match(/^(\s*-\s*\*\*Antwort:\*\*)/);
+      if (!m) throw new Error("Die Notiz hat sich geändert. Bitte neu laden.");
+      lines[lineNo] = `${m[1]} ${val}`;
+      return lines.join("\n");
+    }, `App: Antwort in ${refl.name.replace(".md", "")}`);
+    ta.value = val; $(`#ok-${lineNo}`).textContent = "Gespeichert ✓"; toast("Antwort gespeichert");
+  } catch (e) { toast(e.message); }
+  btn.disabled = false;
+}
+
+// ---------- Ansicht: Erfassen ----------
+const KINDS = {
+  erledigt: { label: "Was hast du erledigt?", hint: "Landet in der heutigen Tagesnotiz unter „Heute“ mit ✅. Das Abendbriefing greift es auf." },
+  neu: { label: "Was ist neu? (Aufgabe, Idee, Info)", hint: "Landet in 00 Inbox/Inbox.md. Claude sortiert es bei der nächsten Routine ein." },
+  gedanke: { label: "Gedanke", hint: "Landet in der heutigen Tagesnotiz unter „Gedanken“." },
+  foto: { label: "Beschreibung (optional)", hint: "Das Foto kommt nach 00 Inbox/Bilder und wird in der Tagesnotiz verlinkt." }
+};
+let kind = "erledigt";
+function setKind(k) {
+  kind = k;
+  $$("#kind button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
+  $("#txt-label").textContent = KINDS[k].label;
+  $("#kind-hint").textContent = KINDS[k].hint;
+  $("#f-foto").classList.toggle("hidden", k !== "foto");
+}
+$$("#kind button").forEach(b => b.onclick = () => setKind(b.dataset.k));
+$("#file").onchange = () => {
+  const f = $("#file").files[0], p = $("#preview");
+  if (!f) { p.style.display = "none"; return; }
+  p.src = URL.createObjectURL(f); p.style.display = "block";
+};
+// Fotos verkleinern (max. 1600 px, JPEG), damit das Repo schlank bleibt
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+$("#send").onclick = async () => {
+  const txt = $("#txt").value.trim().replace(/\s*\n\s*/g, " ");
+  const b = $("#send");
+  if (kind !== "foto" && !txt) { toast("Bitte erst etwas eintippen."); return; }
+  if (kind === "foto" && !$("#file").files[0]) { toast("Bitte ein Foto wählen."); return; }
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+  try {
+    let msg;
+    if (kind === "erledigt") {
+      await editFile(journalPath(), t => appendToSection(t, "Heute", `- ✅ ${txt} (${hhmm()})`), `App: erledigt ${today()}`, newJournal);
+      msg = "Als erledigt notiert";
+    } else if (kind === "gedanke") {
+      await editFile(journalPath(), t => appendToSection(t, "Gedanken", `- ${txt} (${hhmm()})`), `App: Gedanke ${today()}`, newJournal);
+      msg = "Gedanke notiert";
+    } else if (kind === "neu") {
+      await editFile("00 Inbox/Inbox.md", t => {
+        const lines = t.replace(/\s*$/, "").split("\n");
+        const entry = `- ${txt} (App, ${today()} ${hhmm()})`;
+        if (/^\s*-\s*$/.test(lines[lines.length - 1])) lines[lines.length - 1] = entry; else lines.push(entry);
+        return lines.join("\n") + "\n";
+      }, "App: neu in Inbox");
+      msg = "In die Inbox gelegt";
+    } else {
+      const name = `${stamp()}.jpg`;
+      await putFile(`00 Inbox/Bilder/${name}`, b64encBytes(await shrink($("#file").files[0])), `App: Foto ${name}`);
+      await editFile(journalPath(), t => appendToSection(t, "Heute", `- 📷 ${txt || "Foto"} (${hhmm()}) ![[${name}]]`), `App: Foto ${today()}`, newJournal);
+      $("#file").value = ""; $("#preview").style.display = "none";
+      msg = "Foto hochgeladen";
+    }
+    $("#txt").value = "";
+    toast(msg + " ✓");
+    const log = $("#log"); if (log.textContent === "Noch nichts.") log.innerHTML = "";
+    log.insertAdjacentHTML("afterbegin", `<div>${hhmm()} · ${esc(msg)}${txt ? ": " + esc(txt) : ""}</div>`);
+  } catch (e) { toast(e.message); }
+  b.disabled = false; b.textContent = "Speichern";
+};
+
+// ---------- Einstellungen ----------
+function fillSettings() { const c = cfg(); $("#s-repo").value = c.repo; $("#s-branch").value = c.branch; $("#s-token").value = c.token; $("#s-wf").value = c.wf; }
+$("#s-wf").onchange = () => store.set("wf", $("#s-wf").value.trim() || "abendbriefing.yml");
+$("#s-save").onclick = async () => {
+  store.set("repo", $("#s-repo").value.trim() || "philipp-wirt/digital-mind");
+  store.set("branch", $("#s-branch").value.trim() || "main");
+  store.set("token", $("#s-token").value.trim());
+  store.set("wf", $("#s-wf").value.trim() || "abendbriefing.yml");
+  $("#s-msg").textContent = "Teste …";
+  try { const r = await gh(""); $("#s-msg").textContent = r ? `Verbunden mit ${r.full_name} ✓` : "Repository nicht gefunden. Name oder Token-Rechte prüfen."; if (r) show("heute"); }
+  catch (e) { $("#s-msg").textContent = e.message; }
+};
+
+// ---------- Navigation ----------
+const TITLES = { heute: "Heute", erfassen: "Erfassen", reflexion: "Reflexion", einst: "Einstellungen" };
+let view = "heute";
+async function show(v) {
+  view = v;
+  $$("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "v-" + v));
+  $$("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  $("#title").textContent = TITLES[v];
+  if (v === "einst") { fillSettings(); return; }
+  if (!cfg().token) { show("einst"); $("#s-msg").textContent = "Willkommen! Trag einmal deinen GitHub-Token ein."; return; }
+  try {
+    if (v === "heute") await loadHeute();
+    if (v === "reflexion") { $("#refl").innerHTML = '<span class="spin"></span>'; await loadReflexion(); }
+  } catch (e) { toast(e.message); }
+}
+$$("nav button").forEach(b => b.onclick = () => show(b.dataset.v));
+$$("[data-go]").forEach(b => b.onclick = () => { if (b.dataset.kind) setKind(b.dataset.kind); show(b.dataset.go); });
+$("#reload").onclick = () => show(view);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && view !== "einst" && view !== "erfassen") show(view); });
+setKind("erledigt");
+show("heute");
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
