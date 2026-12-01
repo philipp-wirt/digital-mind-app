@@ -66,6 +66,49 @@ nav button.on{color:var(--acc)}
 .qtext{font-size:18px;font-weight:600;margin:8px 0 4px}
 .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--ok)}
 @keyframes s{to{transform:rotate(360deg)}}
+.t3{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.t3:first-child{border-top:0}
+.t3 input{width:26px;height:26px;flex:none;margin-top:0;accent-color:var(--ok)}
+.t3 .n{font-weight:700;color:var(--acc);min-width:14px}
+.t3.done span{color:var(--mut);text-decoration:line-through}
+.t3meter{display:flex;gap:6px;margin:2px 0 8px}.t3meter i{flex:1;height:8px;border-radius:4px;background:var(--line);transition:background .3s}.t3meter i.on{background:var(--ok)}
+.won{text-align:center;padding:8px 0 4px}
+.won .big-e{font-size:54px;line-height:1;display:inline-block;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+.won h3{font-size:22px;margin:8px 0 2px}
+.won p{margin:2px 0;color:var(--mut)}
+.won details{text-align:left;margin-top:8px}
+@keyframes pop{0%{transform:scale(.2) rotate(-20deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+.burst{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}
+.burst i{position:absolute;top:-30px;font-style:normal;font-size:24px;animation:fall 1.8s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:.2}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:26px;letter-spacing:-.02em}
+.stats small{color:var(--mut);font-size:12px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;margin-top:12px}
+.wk>div{background:var(--bg);border-radius:10px;padding:6px 2px;font-size:12px;color:var(--mut);min-height:66px}
+.wk>div.today{outline:2px solid var(--acc)}
+.wk>div.win{background:color-mix(in srgb,var(--ok) 22%,var(--card));color:var(--fg)}
+.wk .e{font-size:17px;display:block;margin-top:2px;min-height:21px}
+.dots{display:flex;gap:3px;justify-content:center;margin-top:3px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--ok)}
+.arow{display:grid;grid-template-columns:110px 1fr 36px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.arow .bar{margin:0;height:10px;border-radius:5px}.arow .bar i{background:var(--acc)}
+.arow em{font-style:normal;text-align:right;color:var(--mut)}
+.chart{display:flex;align-items:flex-end;gap:4px;height:90px;margin-top:6px}
+.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:10px;color:var(--mut)}
+.chart div i{display:block;width:100%;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px}
+.chart div.cur i{background:var(--ok)}
+.plan{margin:0;padding:0;list-style:none}.plan li{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.plan li:first-child{border-top:0}
+.plan li b{min-width:34px;color:var(--mut)}.plan li.now{font-weight:600}.plan li.now b{color:var(--acc)}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--line);color:var(--mut);margin-left:6px;vertical-align:1px}
+.tag.hard{background:color-mix(in srgb,var(--warn) 22%,var(--card));color:var(--warn)}.tag.ok{background:color-mix(in srgb,var(--ok) 22%,var(--card));color:var(--ok)}
+.zbar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:4px 0 2px;background:var(--line)}
+.zbar i{display:block;height:100%}
+.ses{padding:8px 0;border-top:1px solid var(--line)}.ses:first-child{border-top:0}
+.ses small{color:var(--mut)}
+.goal{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:14px;margin-top:6px}
+.goal span.v{text-align:right;font-weight:600}
+.log h3{font-size:14px;margin:12px 0 4px;color:var(--mut);font-weight:600}
+.log ul{margin:0;padding-left:0;list-style:none}.log li{margin:4px 0;font-size:15px}
 </style>
 </head>
 <body>
@@ -77,13 +120,14 @@ nav button.on{color:var(--acc)}
 <main>
   <!-- Today -->
   <section id="v-heute">
+    <div class="card" id="top3-card"><h2 id="top3-h">Today's top 3</h2><div id="top3"><span class="spin"></span></div></div>
     <div class="grid">
       <button class="big" data-go="erfassen" data-kind="erledigt"><span>✅</span>Done</button>
       <button class="big" data-go="erfassen" data-kind="neu"><span>➕</span>New</button>
       <button class="big" data-go="erfassen" data-kind="foto"><span>📷</span>Photo</button>
-      <button class="big" data-go="reflexion"><span>🪞</span>Reflection</button>
+      <button class="big" data-go="erfassen" data-kind="workout"><span>🏃</span>Workout</button>
     </div>
-    <div class="card"><h2>Todos</h2>
+    <div class="card"><h2 id="todos-h">Todos</h2>
       <div id="todos-heute"><span class="spin"></span></div>
       <div class="addrow"><input id="todo-neu" placeholder="New todo …"><button id="todo-add">＋</button></div>
       <div id="todos-projekte" style="margin-top:10px"></div>
@@ -103,16 +147,45 @@ nav button.on{color:var(--acc)}
     <div class="card"><div id="refl-head" class="mut"></div><div id="refl"></div></div>
   </section>
 
+  <!-- Progress -->
+  <section id="v-progress" class="hidden">
+    <div class="card" id="pg-hero"><span class="spin"></span></div>
+    <div class="card"><h2>This week</h2><div id="pg-week"></div></div>
+    <div class="card"><h2>Goal areas (Goals 2027)</h2><div id="pg-areas"></div></div>
+    <div class="card"><h2>Done log</h2><div id="pg-log" class="log"></div></div>
+    <div class="card"><h2>Last 12 weeks</h2><div id="pg-weeks"></div>
+      <div class="row"><button class="sec" id="pg-sync">Update the log now</button></div>
+      <p class="mut" id="pg-note"></p>
+    </div>
+  </section>
+
+  <!-- Sport -->
+  <section id="v-sport" class="hidden">
+    <div class="card" id="sp-today"><span class="spin"></span></div>
+    <div class="row" style="margin:0 0 4px"><button id="sp-add">＋ Add workout</button></div>
+    <div class="card"><h2>This week vs plan</h2><div id="sp-week"></div></div>
+    <div class="card"><h2>Coming up</h2><div id="sp-events"></div></div>
+    <div class="card"><h2>Recent sessions</h2><div id="sp-recent"></div></div>
+    <div class="card"><h2>Week plan</h2><div id="sp-plan"></div><p class="mut" id="sp-phase"></p></div>
+    <div class="card"><h2>Import</h2><p class="mut">Duplicates are checked automatically (same day, start within 15 min). Strava export: Settings → My Account → Download or Delete Your Account → Request your archive. Apple Health export (heart rate zones): Health app → your picture → Export All Health Data. Save the zip to <code>Documents/_Eingang</code> on the Mac, it is imported on its own. Screenshots: send them to Claude.</p></div>
+  </section>
+
   <!-- Capture -->
   <section id="v-erfassen" class="hidden">
     <div class="card">
       <div class="seg" id="kind">
-        <button data-k="erledigt">Done</button><button data-k="neu">New</button><button data-k="gedanke">Thought</button><button data-k="foto">Photo</button>
+        <button data-k="erledigt">Done</button><button data-k="neu">New</button><button data-k="gedanke">Thought</button><button data-k="workout">Workout</button><button data-k="foto">Photo</button>
       </div>
       <div id="f-foto" class="hidden">
         <label>Photo</label>
         <input type="file" id="file" accept="image/*">
         <img id="preview" alt="">
+      </div>
+      <div id="f-workout" class="hidden">
+        <label>Sport</label>
+        <select id="w-sport"><option>Run</option><option>Gym</option><option>Handball</option><option>Core and stability</option><option>Ride</option><option>Hike</option><option>Ski</option><option>Swim</option><option>Other</option></select>
+        <div class="row"><div><label>km</label><input id="w-km" inputmode="decimal" placeholder="e.g. 10.2"></div><div><label>Minutes</label><input id="w-min" inputmode="numeric" placeholder="e.g. 52"></div></div>
+        <div class="row"><div><label>Ø heart rate</label><input id="w-avg" inputmode="numeric" placeholder="bpm"></div><div><label>Max HR</label><input id="w-max" inputmode="numeric" placeholder="bpm"></div><div><label>Start</label><input id="w-start" type="time"></div></div>
       </div>
       <label id="txt-label">What did you get done?</label>
       <textarea id="txt" placeholder=""></textarea>
@@ -143,14 +216,15 @@ nav button.on{color:var(--acc)}
       <input id="s-token" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off">
       <div class="row"><button id="s-save">Save and test</button></div>
       <p class="mut" id="s-msg">The token is only stored on this device.</p>
-      <p class="mut">App version 9</p>
+      <p class="mut">App version 10</p>
     </div>
   </section>
 </main>
 
 <nav>
   <button data-v="heute" class="on"><b>☀︎</b>Today</button>
-  <button data-v="erfassen"><b>✎</b>Capture</button>
+  <button data-v="progress"><b>★</b>Progress</button>
+  <button data-v="sport"><b>♥︎</b>Sport</button>
   <button data-v="reflexion"><b>☾</b>Reflection</button>
   <button data-v="quiz"><b>✦</b>Quiz</button>
   <button data-v="einst"><b>⚙︎</b>Settings</button>
@@ -337,13 +411,14 @@ async function loadHeute() {
     $("#heute").innerHTML = h.length ? h.map(([n, s]) => `<h3>${n}</h3>${md(s)}`).join("") : '<p class="mut">Nothing yet.</p>';
     loadImages($("#heute"));
   }
+  renderTop3(j);
   loadTodos(j);
   const offen = rf ? section(rf.text, "Open") : "";
   $("#rf-card").classList.toggle("hidden", !offen || /nichts offen|nothing open/i.test(offen));
   if (offen) $("#rueckfragen").innerHTML = md(offen);
 }
 // Workflows were renamed to English; the old file names are tried if the new ones don't exist yet.
-const WF = { now: ["briefing-now.yml", "briefing-jetzt.yml"], evening: ["evening-briefing.yml", "abendbriefing.yml"] };
+const WF = { now: ["briefing-now.yml", "briefing-jetzt.yml"], evening: ["evening-briefing.yml", "abendbriefing.yml"], progress: ["progress.yml"] };
 let wfUsed = {};
 async function dispatch(key, inputs) {
   for (const wf of WF[key]) {
@@ -394,6 +469,266 @@ $("#btn-stand").onclick = async () => {
   } catch (e) { dispatchError(e); }
   b.disabled = false;
 };
+
+// ---------- Top 3 and progress ----------
+// The briefing's numbered top 3 is today's finish line. Ticking one writes "- ✅ ⭐ text (HH:MM)" under ## Today.
+// tools/progress.py (GitHub Action) turns all ✅ into the done log .obsidian/digitalmind-progress.json;
+// the app adds today's ticks live on top, so nothing waits for the Action.
+const PROGRESS_JSON = ".obsidian/digitalmind-progress.json";
+const STAR = "⭐";
+const pkey = t => t.replace(/⭐/g, "").replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, "$1").toLowerCase().replace(/[^a-z0-9äöüß]+/g, " ").trim().slice(0, 60);
+const DONE_LINE = /^\s*[-*]\s+✅\s*(.+?)\s*$/;
+const cleanDone = t => t.replace(/\s*\((?:App, )?\d{1,2}:\d{2}\)\s*$/, "").trim();
+function top3Of(journalText) { return (section(journalText, "Briefing").match(/^\d\.\s+.+$/gm) || []).slice(0, 3).map(l => l.replace(/^\d\.\s+/, "").trim()); }
+// Today's done items, read live from the daily note (same rules as tools/progress.py)
+function dayFromJournal(text) {
+  const top3 = top3Of(text), items = [], seen = new Set();
+  const lines = section(text, "Today").split("\n");
+  const m = section(text, "Briefing").match(/\*\*Done today\*\*\n((?:\s*[-*] .*\n?)+)/);
+  if (m) lines.push(...m[1].split("\n"));
+  for (const l of lines) {
+    const d = l.match(DONE_LINE); if (!d) continue;
+    let t = cleanDone(d[1]); const top = t.startsWith(STAR); t = t.replace(/^⭐\s*/, "");
+    if (seen.has(pkey(t))) continue; seen.add(pkey(t)); items.push({ text: t, top });
+  }
+  todosIn(text).filter(t => t.done && /✅\s*\d{4}-\d{2}-\d{2}\s*$/.test(t.line) && t.line.includes(today())).forEach(t => {
+    if (!seen.has(pkey(t.text))) { seen.add(pkey(t.text)); items.push({ text: t.text, top: false }); }
+  });
+  const tk = top3.map(pkey);
+  items.forEach(it => { if (!it.top && tk.includes(pkey(it.text))) it.top = true; });
+  const top_done = Math.min(items.filter(i => i.top).length, top3.length || 3);
+  const workouts = section(text, "Today").split("\n").map(l => l.match(/^\s*[-*]\s+🏃\s*(.+?)\s*$/)).filter(Boolean).map(m => {
+    const t = cleanDone(m[1]), km = t.match(/(\d+(?:[.,]\d+)?)\s*km/), mn = t.match(/(\d+)\s*min/);
+    return { sport: t.split(/[,:·]|\d/)[0].trim() || "Workout", name: "", km: km ? parseFloat(km[1].replace(",", ".")) : 0, min: mn ? +mn[1] : 0, source: "app" };
+  });
+  return { top3, items, top_done, won: top3.length > 0 && top_done >= top3.length, workouts };
+}
+let PG = null; // cached progress json
+async function progressData() {
+  try { const f = await readFile(PROGRESS_JSON); PG = f ? JSON.parse(f.text) : PG; } catch {}
+  return PG;
+}
+function areaOf(text, pg) {
+  if (!pg) return "Other";
+  for (const [, l] of text.matchAll(/\[\[([^\]|#]+)/g)) { const a = pg.note_areas[l.trim().toLowerCase()]; if (a) return a; }
+  const low = text.toLowerCase();
+  for (const [a, rx] of pg.keywords) if (new RegExp(rx).test(low)) return a;
+  return "Other";
+}
+// Progress data with today's live state merged in
+function mergeToday(pg, live) {
+  const t = today(), days = (pg ? pg.days.map(d => ({ ...d })) : []).filter(d => d.date <= t);
+  let d = days.find(x => x.date === t);
+  if (!d) { d = { date: t, weekday: new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short" }).format(new Date()), top3: [], top_done: 0, won: false, done: [], workouts: [] }; days.push(d); }
+  if (live) {
+    const keys = new Set(live.items.map(i => pkey(i.text)));
+    const extra = d.done.filter(i => !keys.has(pkey(i.text))); // e.g. ticked project todos the Action already saw
+    d.done = live.items.map(i => ({ ...i, area: areaOf(i.text, pg) })).concat(extra);
+    d.top3 = live.top3; d.top_done = live.top_done; d.won = live.won;
+    const imported = d.workouts.filter(w => w.source !== "app");
+    d.workouts = imported.concat(live.workouts.filter(w => !imported.some(x => x.sport.toLowerCase() === w.sport.toLowerCase())));
+  }
+  return days;
+}
+function streaks(days) {
+  const run = days.slice().reverse(), act = x => x.done.length > 0 || x.workouts.length > 0;
+  const count = pred => { let r = run, n = 0; if (r.length && !pred(r[0])) r = r.slice(1); for (const x of r) { if (!pred(x)) break; n++; } return n; };
+  return { won: count(x => x.won), active: count(act) };
+}
+function burst() {
+  const b = document.createElement("div"); b.className = "burst";
+  const em = ["🎉", "🏆", "✨", "⭐", "💪", "🔥"];
+  for (let i = 0; i < 28; i++) { const e = document.createElement("i"); e.textContent = em[i % em.length]; e.style.left = Math.random() * 100 + "vw"; e.style.animationDelay = Math.random() * .6 + "s"; b.appendChild(e); }
+  document.body.appendChild(b); setTimeout(() => b.remove(), 2800);
+}
+let lastWon = null;
+async function renderTop3(j) {
+  const box = $("#top3"), card = $("#top3-card");
+  const live = j ? dayFromJournal(j.text) : null;
+  if (!live || !live.top3.length) { card.classList.add("hidden"); $("#todos-h").textContent = "Todos"; return; }
+  card.classList.remove("hidden");
+  const doneKeys = new Set(live.items.filter(i => i.top).map(i => pkey(i.text)));
+  const pg = await progressData();
+  const days = mergeToday(pg, live), st = streaks(days);
+  const weekStart = (() => { const d = new Date(today() + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); })();
+  const weekDone = days.filter(d => d.date >= weekStart).reduce((n, d) => n + d.done.length, 0);
+  const list = live.top3.map((t, i) => { const done = doneKeys.has(pkey(t));
+    return `<label class="t3${done ? " done" : ""}"><input type="checkbox" ${done ? "checked" : ""} data-top="${esc(t)}"><span class="n">${i + 1}</span><span>${inline(t)}</span></label>`; }).join("");
+  if (live.won) {
+    $("#top3-h").textContent = "Today";
+    box.innerHTML = `<div class="won"><span class="big-e">🏆</span><h3>Day won</h3>
+      <p>All ${live.top3.length} of today's top 3 are done.${st.won > 1 ? ` <b>${st.won} days in a row</b> 🔥` : ""}</p>
+      <p>${live.items.length} things done today, ${weekDone} this week.</p>
+      <details><summary class="mut">Today's top 3</summary>${list}</details></div>`;
+    $("#todos-h").textContent = "Bonus (only if you feel like it)";
+    if (lastWon === false) burst();
+  } else {
+    $("#top3-h").textContent = `Today's top 3 · ${live.top_done}/${live.top3.length}`;
+    box.innerHTML = `<div class="t3meter">${live.top3.map((_, i) => `<i class="${i < live.top_done ? "on" : ""}"></i>`).join("")}</div>${list}
+      <p class="mut" style="margin:6px 0 0">${st.won ? `🔥 ${st.won} day${st.won > 1 ? "s" : ""} in a row won. ` : ""}${weekDone ? `${weekDone} done this week.` : "Finish these three and the day is won."}</p>`;
+    $("#todos-h").textContent = "Todos";
+  }
+  lastWon = live.won;
+  box.querySelectorAll("input[data-top]").forEach(cb => cb.onchange = () => toggleTop(cb));
+}
+async function toggleTop(cb) {
+  const t = cb.dataset.top, done = cb.checked, k = pkey(t);
+  cb.disabled = true;
+  try {
+    await editFile(journalPath(), text => {
+      if (done) return appendToSection(text, "Today", `- ✅ ${STAR} ${t} (${hhmm()})`);
+      // reopen: remove the ✅ line(s) of this item from ## Today
+      return text.split("\n").filter(l => { const m = l.match(DONE_LINE); return !(m && pkey(cleanDone(m[1])) === k); }).join("\n");
+    }, `App: top 3 ${done ? "done" : "reopened"}`, newJournal);
+    toast(done ? "Done ✓" : "Reopened");
+    const j = await readFile(journalPath());
+    await renderTop3(j);
+    $("#heute").innerHTML = ["Today", "Thoughts", "Learned"].map(n => [n, section(j.text, n)]).filter(([, s]) => s && s !== "-").map(([n, s]) => `<h3>${n}</h3>${md(s)}`).join("") || '<p class="mut">Nothing yet.</p>';
+  } catch (e) { cb.checked = !done; toast(e.message); }
+  cb.disabled = false;
+}
+
+// ---------- View: Progress ----------
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function isoDate(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+async function loadProgress() {
+  const [pg, j] = await Promise.all([progressData(), readFile(journalPath()).catch(() => null)]);
+  if (!pg) {
+    $("#pg-hero").innerHTML = '<p class="mut">No progress data yet. Tap "Update the log now" below, it takes about a minute.</p>';
+    ["#pg-week", "#pg-areas", "#pg-log", "#pg-weeks"].forEach(s => $(s).innerHTML = "");
+    return;
+  }
+  const live = j ? dayFromJournal(j.text) : null;
+  const days = mergeToday(pg, live), st = streaks(days);
+  const t = today(), tDate = new Date(t + "T12:00:00");
+  const mon = new Date(tDate); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const week = [...Array(7)].map((_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); const ds = isoDate(d); return days.find(x => x.date === ds) || { date: ds, top3: [], top_done: 0, won: false, done: [], workouts: [] }; });
+  const lastMon = new Date(mon); lastMon.setDate(lastMon.getDate() - 7);
+  const lastWeek = days.filter(d => d.date >= isoDate(lastMon) && d.date < isoDate(mon));
+  const sum = (arr, f) => arr.reduce((n, x) => n + f(x), 0);
+  const wDone = sum(week, d => d.done.length), lDone = sum(lastWeek, d => d.done.length);
+  const wWon = sum(week, d => d.won ? 1 : 0), wWo = sum(week, d => d.workouts.length), wKm = sum(week, d => sum(d.workouts, w => w.km));
+  const best = Math.max(pg.streak.best_won, st.won);
+  // Hero: streak and this week
+  $("#pg-hero").innerHTML = `<div class="stats">
+      <div><b>${st.won ? "🔥 " + st.won : "0"}</b><small>days won in a row<br>best ${best}</small></div>
+      <div><b>${wDone}</b><small>done this week<br>${lDone ? `last week ${lDone}` : "&nbsp;"}</small></div>
+      <div><b>${wWo ? wWo : "–"}</b><small>workouts this week<br>${wKm ? wKm.toFixed(1) + " km" : "&nbsp;"}</small></div>
+    </div>${wDone > lDone && lDone ? `<p class="mut" style="text-align:center;margin:10px 0 0">Already more than all of last week 💪</p>` : ""}`;
+  // Week strip
+  $("#pg-week").innerHTML = `<div class="mut">${wWon} of 7 days won · ${sum(week, d => d.top_done)} top 3 items done</div><div class="wk">${week.map((d, i) => {
+    const n = d.top3.length || 3, future = d.date > t;
+    const e = d.won ? "🏆" : d.workouts.length ? "🏃" : d.done.length ? "✅" : "";
+    return `<div class="${d.won ? "win" : ""}${d.date === t ? " today" : ""}">${DAYS[i]}<span class="e">${future ? "" : e}</span>
+      <div class="dots">${[...Array(n)].map((_, k) => `<i class="${k < d.top_done ? "on" : ""}"></i>`).join("")}</div>
+      ${d.done.length && !future ? `<small>${d.done.length}</small>` : ""}</div>`; }).join("")}</div>`;
+  // Goal areas: this week, with the last 4 weeks for scale
+  const cnt = {}; pg.areas.forEach(a => cnt[a] = 0);
+  week.forEach(d => { d.done.forEach(it => cnt[it.area || "Other"]++); cnt.Sport += d.workouts.length; });
+  const past = pg.weeks.slice(-5, -1), avg = a => past.length ? sum(past, w => w.areas[a] || 0) / past.length : 0;
+  const max = Math.max(1, ...pg.areas.map(a => Math.max(cnt[a], avg(a))));
+  $("#pg-areas").innerHTML = pg.areas.filter(a => cnt[a] || avg(a)).map(a =>
+    `<div class="arow"><span>${pg.area_emoji[a]} ${a}</span><div class="bar"><i style="width:${Math.round(cnt[a] / max * 100)}%"></i></div><em>${cnt[a]}</em></div>`).join("")
+    || '<p class="mut">Nothing logged this week yet. Every ✅ counts for the goal of the note it links to.</p>';
+  // Done log: newest first, 14 days
+  const logDays = days.slice().reverse().filter(d => d.done.length || d.workouts.length).slice(0, 14);
+  $("#pg-log").innerHTML = logDays.map(d => {
+    const dd = new Date(d.date + "T12:00:00");
+    const head = `${d.date === t ? "Today" : DAYS[(dd.getDay() + 6) % 7] + " " + d.date.slice(8) + "." + d.date.slice(5, 7) + "."}${d.top3.length ? ` · top 3 ${d.top_done}/${d.top3.length}${d.won ? " 🏆" : ""}` : ""}`;
+    return `<h3>${head}</h3><ul>${d.done.map(it => `<li>${it.top ? "⭐" : "✅"} ${pg.area_emoji[it.area || "Other"]} ${inline(it.text)}</li>`).join("")}${d.workouts.map(w => `<li>🏃 ${esc(w.sport)}${w.km ? ` ${w.km} km` : ""}, ${w.min} min</li>`).join("")}</ul>`;
+  }).join("") || '<p class="mut">Nothing logged yet. Tick a top 3 item or use "Done" and it shows up here.</p>';
+  // 12 weeks chart (current week live)
+  const ws = pg.weeks.slice(-12).map(w => ({ ...w })); if (ws.length) { const c = ws[ws.length - 1]; if (c.start === isoDate(mon)) { c.done = wDone; c.workouts = wWo; } }
+  const wmax = Math.max(1, ...ws.map(w => w.done + w.workouts));
+  const jToday = pg.days.find(x => x.date === t), dToday = days.find(x => x.date === t);
+  const totDone = pg.total.done - (jToday ? jToday.done.length : 0) + (dToday ? dToday.done.length : 0);
+  const totWon = pg.total.won_days - (jToday && jToday.won ? 1 : 0) + (dToday && dToday.won ? 1 : 0);
+  $("#pg-weeks").innerHTML = `<div class="chart">${ws.map((w, i) => `<div class="${i === ws.length - 1 ? "cur" : ""}"><i style="height:${Math.round((w.done + w.workouts) / wmax * 80)}%"></i>${w.week.slice(-2)}</div>`).join("")}</div>
+    <p class="mut">Things done plus workouts per week. Total: ${totDone} done, ${totWon} day${totWon === 1 ? "" : "s"} won${pg.total.workouts ? `, ${pg.total.workouts} workouts, ${pg.total.km} km` : ""}. Updated ${pg.generated.slice(11, 16)}.</p>`;
+}
+$("#pg-sync").onclick = async () => {
+  const b = $("#pg-sync"); b.disabled = true;
+  try {
+    const r = await dispatch("progress");
+    $("#pg-note").textContent = r === null ? "The workflow progress.yml is missing in the repo." : "Requested. The log updates in about a minute (↻ to reload).";
+  } catch (e) { $("#pg-note").textContent = e.status === 403 ? "The token may not start workflows (permission \"Actions: Read and write\" is missing)." : e.message; }
+  b.disabled = false;
+};
+
+// ---------- View: Sport ----------
+// Reads the training plan note (## Week plan, ## Phases, ### sessions) and the training part of the progress data.
+const PLAN = "02 Knowledge/Training Plan Running and Strength.md";
+const ZCOL = ["#9ca3af", "#60a5fa", "#34d399", "#fb923c", "#ef4444"];
+const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function planParse(text) {
+  const week = {}, phases = [], sessions = {};
+  section(text, "Week plan").split("\n").forEach(l => { const m = l.match(/^\s*-\s*\*\*(\w{3})\w*:\*\*\s*(.+)$/); if (m) week[m[1]] = m[2]; });
+  section(text, "Phases").split("\n").forEach(l => { const m = l.match(/^\s*-\s*\*\*(\d{1,2})\.(\d{1,2})\.\s*[–-]\s*(\d{1,2})\.(\d{1,2})\.\s*([^:*]*):?\*\*:?\s*(.*)$/); if (m) phases.push({ d1: +m[1], m1: +m[2], d2: +m[3], m2: +m[4], name: m[5].trim(), text: m[6].charAt(0).toUpperCase() + m[6].slice(1) }); });
+  let cur = null;
+  stripFront(text).split("\n").forEach(l => {
+    const h = l.match(/^###\s+(.+)$/); if (h) { cur = h[1].trim(); sessions[cur] = []; return; }
+    if (/^##\s/.test(l)) { cur = null; return; }
+    if (cur && /^\s*-\s+/.test(l)) sessions[cur].push(l.replace(/^\s*-\s+/, ""));
+  });
+  return { week, phases, sessions };
+}
+function phaseNow(phases, ds) {
+  const t = new Date(ds + "T12:00:00"), y = t.getFullYear();
+  for (const p of phases) for (const cy of [y - 1, y]) {
+    const a = new Date(cy, p.m1 - 1, p.d1), b = new Date(p.m2 < p.m1 ? cy + 1 : cy, p.m2 - 1, p.d2, 23);
+    if (a <= t && t <= b) return p;
+  }
+  return null;
+}
+function zoneBar(z) { const tot = z.reduce((a, b) => a + b, 0) || 1; return `<div class="zbar">${z.map((m, i) => `<i style="width:${m / tot * 100}%;background:${ZCOL[i]}" title="Z${i + 1} ${m} min"></i>`).join("")}</div><small>${z.map((m, i) => m ? `Z${i + 1} ${m}′` : "").filter(Boolean).join(" · ")}</small>`; }
+const paceStr = p => p ? `${Math.floor(p)}:${String(Math.round((p % 1) * 60)).padStart(2, "0")}/km` : "";
+function sesHtml(x) {
+  const bits = [x.km ? `${x.km} km` : "", x.min ? `${x.min} min` : "", ["Run", "Trail run"].includes(x.sport) ? paceStr(x.pace) : "", x.avg_hr ? `Ø ${x.avg_hr} bpm` : "", x.max_hr ? `max ${x.max_hr}` : ""].filter(Boolean).join(" · ");
+  const d = new Date(x.date + "T12:00:00");
+  const tag = x.hard ? '<span class="tag hard">hard</span>' : (x.avg_hr && x.avg_hr <= 145 && /run|ride|spin|walk|hike/i.test(x.sport) ? '<span class="tag ok">Z2</span>' : "");
+  return `<div class="ses"><b>${esc(x.sport)}</b>${tag} <small>${WD[(d.getDay() + 6) % 7]} ${x.date.slice(8)}.${x.date.slice(5, 7)}.${x.time ? " " + x.time : ""}</small><br><span class="mut">${esc(bits)}${x.name ? " · " + esc(x.name) : ""}</span>${x.zones ? zoneBar(x.zones) : ""}</div>`;
+}
+async function loadSport() {
+  const [pf, pg, j] = await Promise.all([readFile(PLAN).catch(() => null), progressData(), readFile(journalPath()).catch(() => null)]);
+  const plan = pf ? planParse(pf.text) : { week: {}, phases: [], sessions: {} };
+  const t = today(), td = new Date(t + "T12:00:00"), wd = WD[(td.getDay() + 6) % 7];
+  const ph = phaseNow(plan.phases, t), line = plan.week[wd] || "";
+  const tr = (pg && pg.training) || { weeks: [], recent: [], events: [] };
+  // today's sessions: imported + logged in the app today
+  const live = j ? dayFromJournal(j.text) : null;
+  const doneToday = (tr.recent || []).filter(x => x.date === t).map(x => ({ ...x }));
+  (live ? live.workouts : []).forEach(w => { if (!doneToday.some(x => x.sport.toLowerCase() === w.sport.toLowerCase())) doneToday.push({ ...w, date: t }); });
+  const evToday = (tr.events || []).filter(e => e.date === t);
+  const names = Object.keys(plan.sessions).filter(n => line.toLowerCase().includes(n.toLowerCase()));
+  $("#sp-today").innerHTML = `<h2>Today · ${wd}${ph ? ` · ${esc(ph.name)}` : ""}</h2>
+    <div class="qtext" style="font-size:17px">${inline(line || "No plan for today in the training plan note.")}</div>
+    ${evToday.map(e => `<div class="mut">📅 ${esc(e.time ? e.time.split("-")[0] : "all day")} ${esc(e.title)}</div>`).join("")}
+    ${doneToday.length ? `<div style="margin-top:8px">${doneToday.map(x => `<div>✅ <b>${esc(x.sport)}</b> <span class="mut">${[x.km ? x.km + " km" : "", x.min ? x.min + " min" : "", x.avg_hr ? "Ø " + x.avg_hr + " bpm" : ""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div>` : ""}
+    ${names.map(n => `<details style="margin-top:8px"><summary><b>${esc(n)}</b></summary><ul class="md">${plan.sessions[n].map(b => `<li>${inline(b)}</li>`).join("")}</ul></details>`).join("")}`;
+  // this week vs plan
+  const w = (tr.weeks || [])[0] || { runs: 0, run_km: 0, long_run: 0, hard: 0, strength: 0, sessions: 0, easy_runs: 0 };
+  const extra = (live ? live.workouts : []).filter(x => !(tr.recent || []).some(r => r.date === t && r.sport.toLowerCase() === x.sport.toLowerCase()));
+  const runsX = extra.filter(x => /run/i.test(x.sport)), kmX = runsX.reduce((a, x) => a + (x.km || 0), 0);
+  const row = (label, v, goal) => `<span>${label}</span><span class="v">${v}${goal ? ` <small class="mut">/ ${goal}</small>` : ""}</span>`;
+  $("#sp-week").innerHTML = `<div class="goal">
+    ${row("Runs", w.runs + runsX.length, "3")}
+    ${row("Run km", (w.run_km + kmX).toFixed(1), "")}
+    ${row("Long run", `${Math.max(w.long_run, ...runsX.map(x => x.km || 0)).toFixed(1)} km`, "")}
+    ${row("Easy runs (Ø ≤ 150 bpm)", w.easy_runs, "2")}
+    ${row("Hard sessions", w.hard, "2")}
+    ${row("Strength", w.strength + extra.filter(x => /gym|core|stabil/i.test(x.sport)).length, "2")}
+    ${row("All sessions", w.sessions + extra.length, "")}</div>
+    ${ph ? `<p class="mut" style="margin:10px 0 0">${inline(ph.text)}</p>` : ""}
+    <div class="chart" style="height:70px;margin-top:10px">${(tr.weeks || []).slice().reverse().map((x, i, a) => `<div class="${i === a.length - 1 ? "cur" : ""}"><i style="height:${Math.round(x.run_km / Math.max(1, ...a.map(y => y.run_km)) * 80)}%"></i>${x.week.slice(-2)}</div>`).join("")}</div>
+    <p class="mut">Run km per week (last 8 weeks).</p>`;
+  // calendar
+  const up = (tr.events || []).filter(e => e.date >= t);
+  $("#sp-events").innerHTML = up.length ? up.map(e => `<div class="ses"><b>${esc(e.weekday)} ${e.date.slice(8)}.${e.date.slice(5, 7)}.</b> <span class="mut">${esc(e.time ? e.time : "all day")}</span><br>${esc(e.title)}</div>`).join("") : '<p class="mut">No sport events in the calendar for the next two weeks.</p>';
+  $("#sp-recent").innerHTML = (tr.recent || []).length ? tr.recent.slice(0, 12).map(sesHtml).join("") + '<p class="mut">Zone bars appear for workouts from the Apple Health export (Z1 &lt;130 · Z2 130–145 · Z3 146–159 · Z4 160–175 · Z5 ≥176 bpm).</p>' : '<p class="mut">No workouts imported yet.</p>';
+  $("#sp-plan").innerHTML = `<ul class="plan">${WD.map(d => `<li class="${d === wd ? "now" : ""}"><b>${d}</b><span>${inline(plan.week[d] || "–")}</span></li>`).join("")}</ul>`;
+  $("#sp-phase").innerHTML = plan.phases.map(p => `${p === ph ? "▶ " : ""}${String(p.d1).padStart(2, "0")}.${String(p.m1).padStart(2, "0")}.–${String(p.d2).padStart(2, "0")}.${String(p.m2).padStart(2, "0")}. ${esc(p.name)}`).join("<br>");
+}
+$("#sp-add").onclick = () => { setKind("workout"); show("erfassen"); };
 
 // ---------- Todos ----------
 // All "- [ ]" lines from the daily note, inbox and active projects. Ticking = "- [x] … ✅ YYYY-MM-DD".
@@ -526,6 +861,7 @@ const KINDS = {
   erledigt: { label: "What did you get done?", hint: "Goes into today's daily note under \"Today\" with ✅. The evening briefing picks it up." },
   neu: { label: "What's new? (task, idea, info)", hint: "Goes into 00 Inbox/Inbox.md. Claude sorts it in during the next routine." },
   gedanke: { label: "Thought", hint: "Goes into today's daily note under \"Thoughts\"." },
+  workout: { label: "Note (optional)", hint: "Goes into today's daily note under \"Today\" with 🏃 and counts in Progress, Sport and the Training Log. With a start time the duplicate check against Strava/Apple imports is exact." },
   foto: { label: "Description (optional)", hint: "The photo goes to 00 Inbox/Images and is linked in the daily note." }
 };
 let kind = "erledigt";
@@ -535,6 +871,7 @@ function setKind(k) {
   $("#txt-label").textContent = KINDS[k].label;
   $("#kind-hint").textContent = KINDS[k].hint;
   $("#f-foto").classList.toggle("hidden", k !== "foto");
+  $("#f-workout").classList.toggle("hidden", k !== "workout");
 }
 $$("#kind button").forEach(b => b.onclick = () => setKind(b.dataset.k));
 $("#file").onchange = () => {
@@ -554,7 +891,9 @@ async function shrink(file) {
 $("#send").onclick = async () => {
   const txt = $("#txt").value.trim().replace(/\s*\n\s*/g, " ");
   const b = $("#send");
-  if (kind !== "foto" && !txt) { toast("Please type something first."); return; }
+  const wKm = parseFloat(($("#w-km").value || "").replace(",", ".")) || 0, wMin = parseInt($("#w-min").value, 10) || 0;
+  if (kind === "workout" && !wKm && !wMin) { toast("Please enter km or minutes."); return; }
+  if (!["foto", "workout"].includes(kind) && !txt) { toast("Please type something first."); return; }
   if (kind === "foto" && !$("#file").files[0]) { toast("Please choose a photo."); return; }
   b.disabled = true; b.innerHTML = '<span class="spin"></span>';
   try {
@@ -562,6 +901,12 @@ $("#send").onclick = async () => {
     if (kind === "erledigt") {
       await editFile(journalPath(), t => appendToSection(t, "Today", `- ✅ ${txt} (${hhmm()})`), `App: done ${today()}`, newJournal);
       msg = "Noted as done";
+    } else if (kind === "workout") {
+      const avg = parseInt($("#w-avg").value, 10), mx = parseInt($("#w-max").value, 10), st = $("#w-start").value;
+      const w = [$("#w-sport").value + (wKm ? ` ${wKm} km` : ""), wMin ? `${wMin} min` : "", avg ? `Ø ${avg} bpm` : "", mx ? `max ${mx}` : "", st ? `start ${st}` : ""].filter(Boolean).join(", ") + (txt ? ` · ${txt}` : "");
+      await editFile(journalPath(), t => appendToSection(t, "Today", `- 🏃 ${w} (${hhmm()})`), `App: workout ${today()}`, newJournal);
+      ["#w-km", "#w-min", "#w-avg", "#w-max", "#w-start"].forEach(x => $(x).value = "");
+      msg = `Workout logged: ${w}`;
     } else if (kind === "gedanke") {
       await editFile(journalPath(), t => appendToSection(t, "Thoughts", `- ${txt} (${hhmm()})`), `App: thought ${today()}`, newJournal);
       msg = "Thought noted";
@@ -711,7 +1056,7 @@ $("#s-save").onclick = async () => {
 };
 
 // ---------- Navigation ----------
-const TITLES = { heute: "Today", erfassen: "Capture", reflexion: "Reflection", quiz: "Quiz", einst: "Settings" };
+const TITLES = { heute: "Today", progress: "Progress", sport: "Sport", erfassen: "Capture", reflexion: "Reflection", quiz: "Quiz", einst: "Settings" };
 let view = "heute";
 async function show(v) {
   view = v;
@@ -722,6 +1067,8 @@ async function show(v) {
   if (!cfg().token) { show("einst"); $("#s-msg").textContent = "Welcome! Enter your GitHub token once."; return; }
   try {
     if (v === "heute") await loadHeute();
+    if (v === "progress") await loadProgress();
+    if (v === "sport") await loadSport();
     if (v === "reflexion") { $("#refl").innerHTML = '<span class="spin"></span>'; await loadReflexion(); }
     if (v === "quiz" && !$("#quiz-setup").classList.contains("hidden")) { $("#q-info").innerHTML = '<span class="spin"></span>'; await loadDecks(); }
   } catch (e) { toast(e.message); }
