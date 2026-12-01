@@ -4,6 +4,8 @@ Small web app (PWA) for the vault. Reads and writes directly into `philipp-wirt/
 
 ## Features
 - **Today:** briefing from the daily note (`05 Journal/YYYY-MM-DD.md`, section `## Briefing`), what was done and noted today, todos, open intake questions.
+- **Top 3:** the briefing's numbered top 3 as a card with tick boxes (writes `- ✅ ⭐ … (HH:MM)` under `## Today`). When all three are done the card turns into "Day won" with the streak, and the other todos become "Bonus".
+- **Progress:** streak of won days, this week vs last week, 7-day strip, goal areas from [[Goals 2027]], done log and the last 12 weeks, including Strava workouts. Reads `.obsidian/digitalmind-progress.json` (written by `.github/workflows/progress.yml`) and adds today's ticks live. "Sync Strava and log now" starts that workflow.
 - **Capture:** Done, New (→ `00 Inbox/Inbox.md`), Thought, Photo (→ `00 Inbox/Images/`, shrunk to 1600 px).
 - **Reflection:** newest weekly reflection, answers go directly into the `**Answer:**` lines.
 - **New briefing (with mail):** starts `.github/workflows/briefing-now.yml`, which triggers the Claude morning briefing routine via its API trigger (secrets `ROUTINE_FIRE_URL`, `ROUTINE_FIRE_TOKEN`). The app waits until the new briefing is in the daily note.
@@ -15,7 +17,7 @@ Since version 8 the app is in English and also understands the old German vault 
 ## Setting it up on the iPhone
 1. **Create a token:** github.com → Settings → Developer settings → Fine-grained tokens → *Generate new token*.
    Repository access: *Only select repositories* → `digital-mind`.
-   Permissions: *Contents: Read and write* (for the briefing button additionally *Actions: Read and write*). Expiry e.g. 1 year.
+   Permissions: *Contents: Read and write* (for the briefing and sync buttons additionally *Actions: Read and write*). Expiry e.g. 1 year.
 2. Open the app address in **Safari** → Share → **Add to Home Screen**.
 3. Open the app → Settings → paste the token → *Save and test*.
 
