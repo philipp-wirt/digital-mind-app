@@ -163,10 +163,10 @@ nav button.on{color:var(--acc)}
   <section id="v-sport" class="hidden">
     <div class="card" id="sp-today"><span class="spin"></span></div>
     <div class="row" style="margin:0 0 4px"><button id="sp-add">＋ Add workout</button></div>
-    <div class="card"><h2>This week vs plan</h2><div id="sp-week"></div></div>
+    <div class="card"><h2>This week</h2><div id="sp-week"></div></div>
     <div class="card"><h2>Coming up</h2><div id="sp-events"></div></div>
     <div class="card"><h2>Recent sessions</h2><div id="sp-recent"></div></div>
-    <div class="card"><h2>Week plan</h2><div id="sp-plan"></div><p class="mut" id="sp-phase"></p></div>
+    <div class="card"><h2>Ideas for the week</h2><div id="sp-plan"></div><p class="mut" id="sp-phase"></p></div>
     <div class="card"><h2>Import</h2><p class="mut">Duplicates are checked automatically (same day, start within 15 min). Strava export: Settings → My Account → Download or Delete Your Account → Request your archive. Apple Health export (heart rate zones): Health app → your picture → Export All Health Data. Save the zip to <code>Documents/_Eingang</code> on the Mac, it is imported on its own. Screenshots: send them to Claude.</p></div>
   </section>
 
@@ -682,6 +682,7 @@ function phaseNow(phases, ds) {
 }
 function zoneBar(z) { const tot = z.reduce((a, b) => a + b, 0) || 1; return `<div class="zbar">${z.map((m, i) => `<i style="width:${m / tot * 100}%;background:${ZCOL[i]}" title="Z${i + 1} ${m} min"></i>`).join("")}</div><small>${z.map((m, i) => m ? `Z${i + 1} ${m}′` : "").filter(Boolean).join(" · ")}</small>`; }
 const paceStr = p => p ? `${Math.floor(p)}:${String(Math.round((p % 1) * 60)).padStart(2, "0")}/km` : "";
+const runsKm = arr => arr.filter(x => /run/i.test(x.sport)).reduce((n, x) => n + (x.km || 0), 0);
 function sesHtml(x) {
   const bits = [x.km ? `${x.km} km` : "", x.min ? `${x.min} min` : "", ["Run", "Trail run"].includes(x.sport) ? paceStr(x.pace) : "", x.avg_hr ? `Ø ${x.avg_hr} bpm` : "", x.max_hr ? `max ${x.max_hr}` : ""].filter(Boolean).join(" · ");
   const d = new Date(x.date + "T12:00:00");
@@ -701,26 +702,34 @@ async function loadSport() {
   const evToday = (tr.events || []).filter(e => e.date === t);
   const names = Object.keys(plan.sessions).filter(n => line.toLowerCase().includes(n.toLowerCase()));
   $("#sp-today").innerHTML = `<h2>Today · ${wd}${ph ? ` · ${esc(ph.name)}` : ""}</h2>
-    <div class="qtext" style="font-size:17px">${inline(line || "No plan for today in the training plan note.")}</div>
+    <div class="mut" style="font-size:13px;margin-top:-4px">Idea for today, swap freely:</div>
+    <div class="qtext" style="font-size:17px">${inline(line || "Anything that's fun.")}</div>
     ${evToday.map(e => `<div class="mut">📅 ${esc(e.time ? e.time.split("-")[0] : "all day")} ${esc(e.title)}</div>`).join("")}
-    ${doneToday.length ? `<div style="margin-top:8px">${doneToday.map(x => `<div>✅ <b>${esc(x.sport)}</b> <span class="mut">${[x.km ? x.km + " km" : "", x.min ? x.min + " min" : "", x.avg_hr ? "Ø " + x.avg_hr + " bpm" : ""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div>` : ""}
+    ${doneToday.length ? `<div style="margin-top:8px"><b>Moved today 💪</b></div><div>${doneToday.map(x => `<div>✅ <b>${esc(x.sport)}</b> <span class="mut">${[x.km ? x.km + " km" : "", x.min ? x.min + " min" : "", x.avg_hr ? "Ø " + x.avg_hr + " bpm" : ""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div>` : ""}
     ${names.map(n => `<details style="margin-top:8px"><summary><b>${esc(n)}</b></summary><ul class="md">${plan.sessions[n].map(b => `<li>${inline(b)}</li>`).join("")}</ul></details>`).join("")}`;
-  // this week vs plan
-  const w = (tr.weeks || [])[0] || { runs: 0, run_km: 0, long_run: 0, hard: 0, strength: 0, sessions: 0, easy_runs: 0 };
+  // this week: active days and variety (fitness and fun, every sport counts)
+  const w = (tr.weeks || [])[0] || { sessions: 0, active_days: 0, sports: [], minutes: 0, run_km: 0, hard: 0 };
   const extra = (live ? live.workouts : []).filter(x => !(tr.recent || []).some(r => r.date === t && r.sport.toLowerCase() === x.sport.toLowerCase()));
-  const runsX = extra.filter(x => /run/i.test(x.sport)), kmX = runsX.reduce((a, x) => a + (x.km || 0), 0);
-  const row = (label, v, goal) => `<span>${label}</span><span class="v">${v}${goal ? ` <small class="mut">/ ${goal}</small>` : ""}</span>`;
-  $("#sp-week").innerHTML = `<div class="goal">
-    ${row("Runs", w.runs + runsX.length, "3")}
-    ${row("Run km", (w.run_km + kmX).toFixed(1), "")}
-    ${row("Long run", `${Math.max(w.long_run, ...runsX.map(x => x.km || 0)).toFixed(1)} km`, "")}
-    ${row("Easy runs (Ø ≤ 150 bpm)", w.easy_runs, "2")}
-    ${row("Hard sessions", w.hard, "2")}
-    ${row("Strength", w.strength + extra.filter(x => /gym|core|stabil/i.test(x.sport)).length, "2")}
-    ${row("All sessions", w.sessions + extra.length, "")}</div>
+  const monday = (() => { const d = new Date(td); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoDate(d); })();
+  const weekSes = (tr.recent || []).filter(x => x.date >= monday).concat(extra.map(x => ({ ...x, date: t })));
+  const activeDays = new Set(weekSes.map(x => x.date));
+  const sports = [...new Set(weekSes.map(x => x.sport))];
+  const mins = weekSes.reduce((n, x) => n + (x.min || 0), 0);
+  const kinds = { strength: /gym|core|stabil|strength|hiit|workout/i, endurance: /run|ride|spin|ski|hike|walk|swim|cardio|row/i, fun: /handball|ski|hike|football|game|tennis|climb|snowboard/i };
+  const has = k => weekSes.some(x => kinds[k].test(x.sport));
+  const daysTxt = activeDays.size >= 5 ? "Great week 🔥" : activeDays.size >= 4 ? "Good week 💪" : activeDays.size ? "Nice, keep moving" : "Any sport counts, a walk too";
+  $("#sp-week").innerHTML = `<div class="stats">
+      <div><b>${activeDays.size}</b><small>active days<br>${daysTxt}</small></div>
+      <div><b>${weekSes.length}</b><small>sessions</small></div>
+      <div><b>${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}</b><small>hours moving</small></div></div>
+    <div class="wk">${WD.map((d, i) => { const ds = (() => { const x = new Date(monday + "T12:00:00"); x.setDate(x.getDate() + i); return isoDate(x); })();
+      const ss = weekSes.filter(x => x.date === ds); const icon = ss.length ? (ss.some(x => /ski/i.test(x.sport)) ? "⛷️" : ss.some(x => /handball/i.test(x.sport)) ? "🤾" : ss.some(x => /run/i.test(x.sport)) ? "🏃" : ss.some(x => /ride|spin/i.test(x.sport)) ? "🚴" : ss.some(x => /hike|walk/i.test(x.sport)) ? "🥾" : "💪") : "";
+      return `<div class="${ss.length ? "win" : ""}${ds === t ? " today" : ""}">${d}<span class="e">${ds > t ? "" : icon}</span></div>`; }).join("")}</div>
+    <p style="margin:10px 0 0">${["strength", "endurance", "fun"].map(k => `<span class="tag ${has(k) ? "ok" : ""}">${has(k) ? "✓ " : ""}${k}</span>`).join(" ")}</p>
+    ${sports.length ? `<p class="mut" style="margin:6px 0 0">This week: ${sports.map(esc).join(", ")}${w.run_km || runsKm(extra) ? ` · ${(w.run_km + runsKm(extra)).toFixed(1)} run km` : ""}</p>` : ""}
     ${ph ? `<p class="mut" style="margin:10px 0 0">${inline(ph.text)}</p>` : ""}
-    <div class="chart" style="height:70px;margin-top:10px">${(tr.weeks || []).slice().reverse().map((x, i, a) => `<div class="${i === a.length - 1 ? "cur" : ""}"><i style="height:${Math.round(x.run_km / Math.max(1, ...a.map(y => y.run_km)) * 80)}%"></i>${x.week.slice(-2)}</div>`).join("")}</div>
-    <p class="mut">Run km per week (last 8 weeks).</p>`;
+    <div class="chart" style="height:70px;margin-top:10px">${(tr.weeks || []).slice().reverse().map((x, i, a) => `<div class="${i === a.length - 1 ? "cur" : ""}"><i style="height:${Math.round((x.active_days || 0) / 7 * 100)}%"></i>${x.week.slice(-2)}</div>`).join("")}</div>
+    <p class="mut">Active days per week (last 8 weeks). A good week: active on 4–5 days with a mix. Skiing, hiking and handball count fully.</p>`;
   // calendar
   const up = (tr.events || []).filter(e => e.date >= t);
   $("#sp-events").innerHTML = up.length ? up.map(e => `<div class="ses"><b>${esc(e.weekday)} ${e.date.slice(8)}.${e.date.slice(5, 7)}.</b> <span class="mut">${esc(e.time ? e.time : "all day")}</span><br>${esc(e.title)}</div>`).join("") : '<p class="mut">No sport events in the calendar for the next two weeks.</p>';
