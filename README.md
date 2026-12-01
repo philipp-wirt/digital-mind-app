@@ -5,8 +5,9 @@ Small web app (PWA) for the vault. Reads and writes directly into `philipp-wirt/
 ## Features
 - **Today:** briefing from the daily note (`05 Journal/YYYY-MM-DD.md`, section `## Briefing`), what was done and noted today, todos, open intake questions.
 - **Top 3:** the briefing's numbered top 3 as a card with tick boxes (writes `- ✅ ⭐ … (HH:MM)` under `## Today`). When all three are done the card turns into "Day won" with the streak, and the other todos become "Bonus".
-- **Progress:** streak of won days, this week vs last week, 7-day strip, goal areas from [[Goals 2027]], done log and the last 12 weeks, including Strava workouts. Reads `.obsidian/digitalmind-progress.json` (written by `.github/workflows/progress.yml`) and adds today's ticks live. "Sync Strava and log now" starts that workflow.
-- **Capture:** Done, New (→ `00 Inbox/Inbox.md`), Thought, Photo (→ `00 Inbox/Images/`, shrunk to 1600 px).
+- **Progress:** streak of won days, this week vs last week, 7-day strip, goal areas from [[Goals 2027]], done log and the last 12 weeks, including workouts. Reads `.obsidian/digitalmind-progress.json` (written by `.github/workflows/progress.yml`) and adds today's ticks and workouts live. "Update the log now" starts that workflow.
+- **Workout:** sport, km, minutes (→ `- 🏃 Run 10.2 km, 52 min (HH:MM)` under `## Today`). Counts in Progress and the vault's Training Log.
+- **Capture:** Done, New, Workout (→ `00 Inbox/Inbox.md`), Thought, Photo (→ `00 Inbox/Images/`, shrunk to 1600 px).
 - **Reflection:** newest weekly reflection, answers go directly into the `**Answer:**` lines.
 - **New briefing (with mail):** starts `.github/workflows/briefing-now.yml`, which triggers the Claude morning briefing routine via its API trigger (secrets `ROUTINE_FIRE_URL`, `ROUTINE_FIRE_TOKEN`). The app waits until the new briefing is in the daily note.
 - **Quick update without Claude:** starts `.github/workflows/evening-briefing.yml` (events, deadlines, top 3).

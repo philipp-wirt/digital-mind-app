@@ -115,7 +115,7 @@ nav button.on{color:var(--acc)}
       <button class="big" data-go="erfassen" data-kind="erledigt"><span>✅</span>Done</button>
       <button class="big" data-go="erfassen" data-kind="neu"><span>➕</span>New</button>
       <button class="big" data-go="erfassen" data-kind="foto"><span>📷</span>Photo</button>
-      <button class="big" data-go="reflexion"><span>🪞</span>Reflection</button>
+      <button class="big" data-go="erfassen" data-kind="workout"><span>🏃</span>Workout</button>
     </div>
     <div class="card"><h2 id="todos-h">Todos</h2>
       <div id="todos-heute"><span class="spin"></span></div>
@@ -144,7 +144,7 @@ nav button.on{color:var(--acc)}
     <div class="card"><h2>Goal areas (Goals 2027)</h2><div id="pg-areas"></div></div>
     <div class="card"><h2>Done log</h2><div id="pg-log" class="log"></div></div>
     <div class="card"><h2>Last 12 weeks</h2><div id="pg-weeks"></div>
-      <div class="row"><button class="sec" id="pg-sync">Sync Strava and log now</button></div>
+      <div class="row"><button class="sec" id="pg-sync">Update the log now</button></div>
       <p class="mut" id="pg-note"></p>
     </div>
   </section>
@@ -153,12 +153,17 @@ nav button.on{color:var(--acc)}
   <section id="v-erfassen" class="hidden">
     <div class="card">
       <div class="seg" id="kind">
-        <button data-k="erledigt">Done</button><button data-k="neu">New</button><button data-k="gedanke">Thought</button><button data-k="foto">Photo</button>
+        <button data-k="erledigt">Done</button><button data-k="neu">New</button><button data-k="gedanke">Thought</button><button data-k="workout">Workout</button><button data-k="foto">Photo</button>
       </div>
       <div id="f-foto" class="hidden">
         <label>Photo</label>
         <input type="file" id="file" accept="image/*">
         <img id="preview" alt="">
+      </div>
+      <div id="f-workout" class="hidden">
+        <label>Sport</label>
+        <select id="w-sport"><option>Run</option><option>Gym</option><option>Handball</option><option>Core and stability</option><option>Ride</option><option>Hike</option><option>Ski</option><option>Swim</option><option>Other</option></select>
+        <div class="row"><div><label>km</label><input id="w-km" inputmode="decimal" placeholder="e.g. 10.2"></div><div><label>Minutes</label><input id="w-min" inputmode="numeric" placeholder="e.g. 52"></div></div>
       </div>
       <label id="txt-label">What did you get done?</label>
       <textarea id="txt" placeholder=""></textarea>
@@ -470,7 +475,11 @@ function dayFromJournal(text) {
   const tk = top3.map(pkey);
   items.forEach(it => { if (!it.top && tk.includes(pkey(it.text))) it.top = true; });
   const top_done = Math.min(items.filter(i => i.top).length, top3.length || 3);
-  return { top3, items, top_done, won: top3.length > 0 && top_done >= top3.length };
+  const workouts = section(text, "Today").split("\n").map(l => l.match(/^\s*[-*]\s+🏃\s*(.+?)\s*$/)).filter(Boolean).map(m => {
+    const t = cleanDone(m[1]), km = t.match(/(\d+(?:[.,]\d+)?)\s*km/), mn = t.match(/(\d+)\s*min/);
+    return { sport: t.split(/[,:·]|\d/)[0].trim() || "Workout", name: "", km: km ? parseFloat(km[1].replace(",", ".")) : 0, min: mn ? +mn[1] : 0, source: "app" };
+  });
+  return { top3, items, top_done, won: top3.length > 0 && top_done >= top3.length, workouts };
 }
 let PG = null; // cached progress json
 async function progressData() {
@@ -494,6 +503,8 @@ function mergeToday(pg, live) {
     const extra = d.done.filter(i => !keys.has(pkey(i.text))); // e.g. ticked project todos the Action already saw
     d.done = live.items.map(i => ({ ...i, area: areaOf(i.text, pg) })).concat(extra);
     d.top3 = live.top3; d.top_done = live.top_done; d.won = live.won;
+    const imported = d.workouts.filter(w => w.source !== "app");
+    d.workouts = imported.concat(live.workouts.filter(w => !imported.some(x => x.sport.toLowerCase() === w.sport.toLowerCase())));
   }
   return days;
 }
@@ -561,7 +572,7 @@ function isoDate(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 async function loadProgress() {
   const [pg, j] = await Promise.all([progressData(), readFile(journalPath()).catch(() => null)]);
   if (!pg) {
-    $("#pg-hero").innerHTML = '<p class="mut">No progress data yet. Tap "Sync Strava and log now" below, it takes about a minute.</p>';
+    $("#pg-hero").innerHTML = '<p class="mut">No progress data yet. Tap "Update the log now" below, it takes about a minute.</p>';
     ["#pg-week", "#pg-areas", "#pg-log", "#pg-weeks"].forEach(s => $(s).innerHTML = "");
     return;
   }
@@ -617,7 +628,7 @@ $("#pg-sync").onclick = async () => {
   const b = $("#pg-sync"); b.disabled = true;
   try {
     const r = await dispatch("progress");
-    $("#pg-note").textContent = r === null ? "The workflow progress.yml is missing in the repo." : "Requested. Strava workouts and the log update in about a minute (↻ to reload).";
+    $("#pg-note").textContent = r === null ? "The workflow progress.yml is missing in the repo." : "Requested. The log updates in about a minute (↻ to reload).";
   } catch (e) { $("#pg-note").textContent = e.status === 403 ? "The token may not start workflows (permission \"Actions: Read and write\" is missing)." : e.message; }
   b.disabled = false;
 };
@@ -753,6 +764,7 @@ const KINDS = {
   erledigt: { label: "What did you get done?", hint: "Goes into today's daily note under \"Today\" with ✅. The evening briefing picks it up." },
   neu: { label: "What's new? (task, idea, info)", hint: "Goes into 00 Inbox/Inbox.md. Claude sorts it in during the next routine." },
   gedanke: { label: "Thought", hint: "Goes into today's daily note under \"Thoughts\"." },
+  workout: { label: "Note (optional)", hint: "Goes into today's daily note under \"Today\" with 🏃 and counts in Progress and the Training Log." },
   foto: { label: "Description (optional)", hint: "The photo goes to 00 Inbox/Images and is linked in the daily note." }
 };
 let kind = "erledigt";
@@ -762,6 +774,7 @@ function setKind(k) {
   $("#txt-label").textContent = KINDS[k].label;
   $("#kind-hint").textContent = KINDS[k].hint;
   $("#f-foto").classList.toggle("hidden", k !== "foto");
+  $("#f-workout").classList.toggle("hidden", k !== "workout");
 }
 $$("#kind button").forEach(b => b.onclick = () => setKind(b.dataset.k));
 $("#file").onchange = () => {
@@ -781,7 +794,9 @@ async function shrink(file) {
 $("#send").onclick = async () => {
   const txt = $("#txt").value.trim().replace(/\s*\n\s*/g, " ");
   const b = $("#send");
-  if (kind !== "foto" && !txt) { toast("Please type something first."); return; }
+  const wKm = parseFloat(($("#w-km").value || "").replace(",", ".")) || 0, wMin = parseInt($("#w-min").value, 10) || 0;
+  if (kind === "workout" && !wKm && !wMin) { toast("Please enter km or minutes."); return; }
+  if (!["foto", "workout"].includes(kind) && !txt) { toast("Please type something first."); return; }
   if (kind === "foto" && !$("#file").files[0]) { toast("Please choose a photo."); return; }
   b.disabled = true; b.innerHTML = '<span class="spin"></span>';
   try {
@@ -789,6 +804,11 @@ $("#send").onclick = async () => {
     if (kind === "erledigt") {
       await editFile(journalPath(), t => appendToSection(t, "Today", `- ✅ ${txt} (${hhmm()})`), `App: done ${today()}`, newJournal);
       msg = "Noted as done";
+    } else if (kind === "workout") {
+      const w = `${$("#w-sport").value}${wKm ? ` ${wKm} km` : ""}${wKm && wMin ? "," : ""}${wMin ? ` ${wMin} min` : ""}${txt ? ` · ${txt}` : ""}`;
+      await editFile(journalPath(), t => appendToSection(t, "Today", `- 🏃 ${w} (${hhmm()})`), `App: workout ${today()}`, newJournal);
+      $("#w-km").value = ""; $("#w-min").value = "";
+      msg = `Workout logged: ${w}`;
     } else if (kind === "gedanke") {
       await editFile(journalPath(), t => appendToSection(t, "Thoughts", `- ${txt} (${hhmm()})`), `App: thought ${today()}`, newJournal);
       msg = "Thought noted";
