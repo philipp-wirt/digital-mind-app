@@ -97,6 +97,16 @@ nav button.on{color:var(--acc)}
 .chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:10px;color:var(--mut)}
 .chart div i{display:block;width:100%;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px}
 .chart div.cur i{background:var(--ok)}
+.plan{margin:0;padding:0;list-style:none}.plan li{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.plan li:first-child{border-top:0}
+.plan li b{min-width:34px;color:var(--mut)}.plan li.now{font-weight:600}.plan li.now b{color:var(--acc)}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--line);color:var(--mut);margin-left:6px;vertical-align:1px}
+.tag.hard{background:color-mix(in srgb,var(--warn) 22%,var(--card));color:var(--warn)}.tag.ok{background:color-mix(in srgb,var(--ok) 22%,var(--card));color:var(--ok)}
+.zbar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:4px 0 2px;background:var(--line)}
+.zbar i{display:block;height:100%}
+.ses{padding:8px 0;border-top:1px solid var(--line)}.ses:first-child{border-top:0}
+.ses small{color:var(--mut)}
+.goal{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:14px;margin-top:6px}
+.goal span.v{text-align:right;font-weight:600}
 .log h3{font-size:14px;margin:12px 0 4px;color:var(--mut);font-weight:600}
 .log ul{margin:0;padding-left:0;list-style:none}.log li{margin:4px 0;font-size:15px}
 </style>
@@ -149,6 +159,17 @@ nav button.on{color:var(--acc)}
     </div>
   </section>
 
+  <!-- Sport -->
+  <section id="v-sport" class="hidden">
+    <div class="card" id="sp-today"><span class="spin"></span></div>
+    <div class="row" style="margin:0 0 4px"><button id="sp-add">＋ Add workout</button></div>
+    <div class="card"><h2>This week vs plan</h2><div id="sp-week"></div></div>
+    <div class="card"><h2>Coming up</h2><div id="sp-events"></div></div>
+    <div class="card"><h2>Recent sessions</h2><div id="sp-recent"></div></div>
+    <div class="card"><h2>Week plan</h2><div id="sp-plan"></div><p class="mut" id="sp-phase"></p></div>
+    <div class="card"><h2>Import</h2><p class="mut">Duplicates are checked automatically (same day, start within 15 min). Strava export: Settings → My Account → Download or Delete Your Account → Request your archive. Apple Health export (heart rate zones): Health app → your picture → Export All Health Data. Save the zip to <code>Documents/_Eingang</code> on the Mac, it is imported on its own. Screenshots: send them to Claude.</p></div>
+  </section>
+
   <!-- Capture -->
   <section id="v-erfassen" class="hidden">
     <div class="card">
@@ -164,6 +185,7 @@ nav button.on{color:var(--acc)}
         <label>Sport</label>
         <select id="w-sport"><option>Run</option><option>Gym</option><option>Handball</option><option>Core and stability</option><option>Ride</option><option>Hike</option><option>Ski</option><option>Swim</option><option>Other</option></select>
         <div class="row"><div><label>km</label><input id="w-km" inputmode="decimal" placeholder="e.g. 10.2"></div><div><label>Minutes</label><input id="w-min" inputmode="numeric" placeholder="e.g. 52"></div></div>
+        <div class="row"><div><label>Ø heart rate</label><input id="w-avg" inputmode="numeric" placeholder="bpm"></div><div><label>Max HR</label><input id="w-max" inputmode="numeric" placeholder="bpm"></div><div><label>Start</label><input id="w-start" type="time"></div></div>
       </div>
       <label id="txt-label">What did you get done?</label>
       <textarea id="txt" placeholder=""></textarea>
@@ -202,7 +224,7 @@ nav button.on{color:var(--acc)}
 <nav>
   <button data-v="heute" class="on"><b>☀︎</b>Today</button>
   <button data-v="progress"><b>★</b>Progress</button>
-  <button data-v="erfassen"><b>✎</b>Capture</button>
+  <button data-v="sport"><b>♥︎</b>Sport</button>
   <button data-v="reflexion"><b>☾</b>Reflection</button>
   <button data-v="quiz"><b>✦</b>Quiz</button>
   <button data-v="einst"><b>⚙︎</b>Settings</button>
@@ -633,6 +655,81 @@ $("#pg-sync").onclick = async () => {
   b.disabled = false;
 };
 
+// ---------- View: Sport ----------
+// Reads the training plan note (## Week plan, ## Phases, ### sessions) and the training part of the progress data.
+const PLAN = "02 Knowledge/Training Plan Running and Strength.md";
+const ZCOL = ["#9ca3af", "#60a5fa", "#34d399", "#fb923c", "#ef4444"];
+const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function planParse(text) {
+  const week = {}, phases = [], sessions = {};
+  section(text, "Week plan").split("\n").forEach(l => { const m = l.match(/^\s*-\s*\*\*(\w{3})\w*:\*\*\s*(.+)$/); if (m) week[m[1]] = m[2]; });
+  section(text, "Phases").split("\n").forEach(l => { const m = l.match(/^\s*-\s*\*\*(\d{1,2})\.(\d{1,2})\.\s*[–-]\s*(\d{1,2})\.(\d{1,2})\.\s*([^:*]*):?\*\*:?\s*(.*)$/); if (m) phases.push({ d1: +m[1], m1: +m[2], d2: +m[3], m2: +m[4], name: m[5].trim(), text: m[6].charAt(0).toUpperCase() + m[6].slice(1) }); });
+  let cur = null;
+  stripFront(text).split("\n").forEach(l => {
+    const h = l.match(/^###\s+(.+)$/); if (h) { cur = h[1].trim(); sessions[cur] = []; return; }
+    if (/^##\s/.test(l)) { cur = null; return; }
+    if (cur && /^\s*-\s+/.test(l)) sessions[cur].push(l.replace(/^\s*-\s+/, ""));
+  });
+  return { week, phases, sessions };
+}
+function phaseNow(phases, ds) {
+  const t = new Date(ds + "T12:00:00"), y = t.getFullYear();
+  for (const p of phases) for (const cy of [y - 1, y]) {
+    const a = new Date(cy, p.m1 - 1, p.d1), b = new Date(p.m2 < p.m1 ? cy + 1 : cy, p.m2 - 1, p.d2, 23);
+    if (a <= t && t <= b) return p;
+  }
+  return null;
+}
+function zoneBar(z) { const tot = z.reduce((a, b) => a + b, 0) || 1; return `<div class="zbar">${z.map((m, i) => `<i style="width:${m / tot * 100}%;background:${ZCOL[i]}" title="Z${i + 1} ${m} min"></i>`).join("")}</div><small>${z.map((m, i) => m ? `Z${i + 1} ${m}′` : "").filter(Boolean).join(" · ")}</small>`; }
+const paceStr = p => p ? `${Math.floor(p)}:${String(Math.round((p % 1) * 60)).padStart(2, "0")}/km` : "";
+function sesHtml(x) {
+  const bits = [x.km ? `${x.km} km` : "", x.min ? `${x.min} min` : "", ["Run", "Trail run"].includes(x.sport) ? paceStr(x.pace) : "", x.avg_hr ? `Ø ${x.avg_hr} bpm` : "", x.max_hr ? `max ${x.max_hr}` : ""].filter(Boolean).join(" · ");
+  const d = new Date(x.date + "T12:00:00");
+  const tag = x.hard ? '<span class="tag hard">hard</span>' : (x.avg_hr && x.avg_hr <= 145 && /run|ride|spin|walk|hike/i.test(x.sport) ? '<span class="tag ok">Z2</span>' : "");
+  return `<div class="ses"><b>${esc(x.sport)}</b>${tag} <small>${WD[(d.getDay() + 6) % 7]} ${x.date.slice(8)}.${x.date.slice(5, 7)}.${x.time ? " " + x.time : ""}</small><br><span class="mut">${esc(bits)}${x.name ? " · " + esc(x.name) : ""}</span>${x.zones ? zoneBar(x.zones) : ""}</div>`;
+}
+async function loadSport() {
+  const [pf, pg, j] = await Promise.all([readFile(PLAN).catch(() => null), progressData(), readFile(journalPath()).catch(() => null)]);
+  const plan = pf ? planParse(pf.text) : { week: {}, phases: [], sessions: {} };
+  const t = today(), td = new Date(t + "T12:00:00"), wd = WD[(td.getDay() + 6) % 7];
+  const ph = phaseNow(plan.phases, t), line = plan.week[wd] || "";
+  const tr = (pg && pg.training) || { weeks: [], recent: [], events: [] };
+  // today's sessions: imported + logged in the app today
+  const live = j ? dayFromJournal(j.text) : null;
+  const doneToday = (tr.recent || []).filter(x => x.date === t).map(x => ({ ...x }));
+  (live ? live.workouts : []).forEach(w => { if (!doneToday.some(x => x.sport.toLowerCase() === w.sport.toLowerCase())) doneToday.push({ ...w, date: t }); });
+  const evToday = (tr.events || []).filter(e => e.date === t);
+  const names = Object.keys(plan.sessions).filter(n => line.toLowerCase().includes(n.toLowerCase()));
+  $("#sp-today").innerHTML = `<h2>Today · ${wd}${ph ? ` · ${esc(ph.name)}` : ""}</h2>
+    <div class="qtext" style="font-size:17px">${inline(line || "No plan for today in the training plan note.")}</div>
+    ${evToday.map(e => `<div class="mut">📅 ${esc(e.time ? e.time.split("-")[0] : "all day")} ${esc(e.title)}</div>`).join("")}
+    ${doneToday.length ? `<div style="margin-top:8px">${doneToday.map(x => `<div>✅ <b>${esc(x.sport)}</b> <span class="mut">${[x.km ? x.km + " km" : "", x.min ? x.min + " min" : "", x.avg_hr ? "Ø " + x.avg_hr + " bpm" : ""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div>` : ""}
+    ${names.map(n => `<details style="margin-top:8px"><summary><b>${esc(n)}</b></summary><ul class="md">${plan.sessions[n].map(b => `<li>${inline(b)}</li>`).join("")}</ul></details>`).join("")}`;
+  // this week vs plan
+  const w = (tr.weeks || [])[0] || { runs: 0, run_km: 0, long_run: 0, hard: 0, strength: 0, sessions: 0, easy_runs: 0 };
+  const extra = (live ? live.workouts : []).filter(x => !(tr.recent || []).some(r => r.date === t && r.sport.toLowerCase() === x.sport.toLowerCase()));
+  const runsX = extra.filter(x => /run/i.test(x.sport)), kmX = runsX.reduce((a, x) => a + (x.km || 0), 0);
+  const row = (label, v, goal) => `<span>${label}</span><span class="v">${v}${goal ? ` <small class="mut">/ ${goal}</small>` : ""}</span>`;
+  $("#sp-week").innerHTML = `<div class="goal">
+    ${row("Runs", w.runs + runsX.length, "3")}
+    ${row("Run km", (w.run_km + kmX).toFixed(1), "")}
+    ${row("Long run", `${Math.max(w.long_run, ...runsX.map(x => x.km || 0)).toFixed(1)} km`, "")}
+    ${row("Easy runs (Ø ≤ 150 bpm)", w.easy_runs, "2")}
+    ${row("Hard sessions", w.hard, "2")}
+    ${row("Strength", w.strength + extra.filter(x => /gym|core|stabil/i.test(x.sport)).length, "2")}
+    ${row("All sessions", w.sessions + extra.length, "")}</div>
+    ${ph ? `<p class="mut" style="margin:10px 0 0">${inline(ph.text)}</p>` : ""}
+    <div class="chart" style="height:70px;margin-top:10px">${(tr.weeks || []).slice().reverse().map((x, i, a) => `<div class="${i === a.length - 1 ? "cur" : ""}"><i style="height:${Math.round(x.run_km / Math.max(1, ...a.map(y => y.run_km)) * 80)}%"></i>${x.week.slice(-2)}</div>`).join("")}</div>
+    <p class="mut">Run km per week (last 8 weeks).</p>`;
+  // calendar
+  const up = (tr.events || []).filter(e => e.date >= t);
+  $("#sp-events").innerHTML = up.length ? up.map(e => `<div class="ses"><b>${esc(e.weekday)} ${e.date.slice(8)}.${e.date.slice(5, 7)}.</b> <span class="mut">${esc(e.time ? e.time : "all day")}</span><br>${esc(e.title)}</div>`).join("") : '<p class="mut">No sport events in the calendar for the next two weeks.</p>';
+  $("#sp-recent").innerHTML = (tr.recent || []).length ? tr.recent.slice(0, 12).map(sesHtml).join("") + '<p class="mut">Zone bars appear for workouts from the Apple Health export (Z1 &lt;130 · Z2 130–145 · Z3 146–159 · Z4 160–175 · Z5 ≥176 bpm).</p>' : '<p class="mut">No workouts imported yet.</p>';
+  $("#sp-plan").innerHTML = `<ul class="plan">${WD.map(d => `<li class="${d === wd ? "now" : ""}"><b>${d}</b><span>${inline(plan.week[d] || "–")}</span></li>`).join("")}</ul>`;
+  $("#sp-phase").innerHTML = plan.phases.map(p => `${p === ph ? "▶ " : ""}${String(p.d1).padStart(2, "0")}.${String(p.m1).padStart(2, "0")}.–${String(p.d2).padStart(2, "0")}.${String(p.m2).padStart(2, "0")}. ${esc(p.name)}`).join("<br>");
+}
+$("#sp-add").onclick = () => { setKind("workout"); show("erfassen"); };
+
 // ---------- Todos ----------
 // All "- [ ]" lines from the daily note, inbox and active projects. Ticking = "- [x] … ✅ YYYY-MM-DD".
 const TODO_RE = /^(\s*[-*]\s+\[)([ xX])(\]\s+)(.*)$/;
@@ -764,7 +861,7 @@ const KINDS = {
   erledigt: { label: "What did you get done?", hint: "Goes into today's daily note under \"Today\" with ✅. The evening briefing picks it up." },
   neu: { label: "What's new? (task, idea, info)", hint: "Goes into 00 Inbox/Inbox.md. Claude sorts it in during the next routine." },
   gedanke: { label: "Thought", hint: "Goes into today's daily note under \"Thoughts\"." },
-  workout: { label: "Note (optional)", hint: "Goes into today's daily note under \"Today\" with 🏃 and counts in Progress and the Training Log." },
+  workout: { label: "Note (optional)", hint: "Goes into today's daily note under \"Today\" with 🏃 and counts in Progress, Sport and the Training Log. With a start time the duplicate check against Strava/Apple imports is exact." },
   foto: { label: "Description (optional)", hint: "The photo goes to 00 Inbox/Images and is linked in the daily note." }
 };
 let kind = "erledigt";
@@ -805,9 +902,10 @@ $("#send").onclick = async () => {
       await editFile(journalPath(), t => appendToSection(t, "Today", `- ✅ ${txt} (${hhmm()})`), `App: done ${today()}`, newJournal);
       msg = "Noted as done";
     } else if (kind === "workout") {
-      const w = `${$("#w-sport").value}${wKm ? ` ${wKm} km` : ""}${wKm && wMin ? "," : ""}${wMin ? ` ${wMin} min` : ""}${txt ? ` · ${txt}` : ""}`;
+      const avg = parseInt($("#w-avg").value, 10), mx = parseInt($("#w-max").value, 10), st = $("#w-start").value;
+      const w = [$("#w-sport").value + (wKm ? ` ${wKm} km` : ""), wMin ? `${wMin} min` : "", avg ? `Ø ${avg} bpm` : "", mx ? `max ${mx}` : "", st ? `start ${st}` : ""].filter(Boolean).join(", ") + (txt ? ` · ${txt}` : "");
       await editFile(journalPath(), t => appendToSection(t, "Today", `- 🏃 ${w} (${hhmm()})`), `App: workout ${today()}`, newJournal);
-      $("#w-km").value = ""; $("#w-min").value = "";
+      ["#w-km", "#w-min", "#w-avg", "#w-max", "#w-start"].forEach(x => $(x).value = "");
       msg = `Workout logged: ${w}`;
     } else if (kind === "gedanke") {
       await editFile(journalPath(), t => appendToSection(t, "Thoughts", `- ${txt} (${hhmm()})`), `App: thought ${today()}`, newJournal);
@@ -958,7 +1056,7 @@ $("#s-save").onclick = async () => {
 };
 
 // ---------- Navigation ----------
-const TITLES = { heute: "Today", progress: "Progress", erfassen: "Capture", reflexion: "Reflection", quiz: "Quiz", einst: "Settings" };
+const TITLES = { heute: "Today", progress: "Progress", sport: "Sport", erfassen: "Capture", reflexion: "Reflection", quiz: "Quiz", einst: "Settings" };
 let view = "heute";
 async function show(v) {
   view = v;
@@ -970,6 +1068,7 @@ async function show(v) {
   try {
     if (v === "heute") await loadHeute();
     if (v === "progress") await loadProgress();
+    if (v === "sport") await loadSport();
     if (v === "reflexion") { $("#refl").innerHTML = '<span class="spin"></span>'; await loadReflexion(); }
     if (v === "quiz" && !$("#quiz-setup").classList.contains("hidden")) { $("#q-info").innerHTML = '<span class="spin"></span>'; await loadDecks(); }
   } catch (e) { toast(e.message); }
