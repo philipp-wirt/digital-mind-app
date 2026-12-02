@@ -42,6 +42,8 @@ nav button b{font-size:21px;font-weight:400}
 nav button.on{color:var(--acc)}
 .q{border-top:1px solid var(--line);padding:12px 0}.q:first-of-type{border-top:0}
 .q .ctx{color:var(--mut);font-size:14px;margin:4px 0 8px}
+.wp h3.now{color:var(--acc)}.wp h3.now::after{content:" · today";font-weight:400;font-size:14px}
+.refl-sec{border-top:1px solid var(--line);padding:6px 0}.refl-sec summary{font-weight:600;padding:6px 0;cursor:pointer}
 .saved{color:var(--ok);font-size:13px}
 .mut{color:var(--mut);font-size:14px}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 80px);transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
@@ -137,6 +139,7 @@ nav button.on{color:var(--acc)}
       <div class="row"><button class="sec" id="btn-stand">Quick update without Claude</button></div>
       <div id="briefing-note" class="mut"></div>
     </div>
+    <div class="card hidden" id="wp-card"><h2>Week plan: today</h2><div id="wp-today" class="md wp"></div><p class="mut" id="wp-src"></p></div>
     <div class="card hidden" id="ab-card"><h2>Evening briefing / current status</h2><div id="abend" class="md"></div></div>
     <div class="card"><h2>Done and noted today</h2><div id="heute" class="md"></div></div>
     <div class="card hidden" id="rf-card"><h2>Intake: open questions</h2><div id="rueckfragen" class="md"></div></div>
@@ -413,6 +416,7 @@ async function loadHeute() {
   }
   renderTop3(j);
   loadTodos(j);
+  loadWeekToday();
   const offen = rf ? section(rf.text, "Open") : "";
   $("#rf-card").classList.toggle("hidden", !offen || /nichts offen|nothing open/i.test(offen));
   if (offen) $("#rueckfragen").innerHTML = md(offen);
@@ -835,9 +839,17 @@ async function loadReflexion() {
   });
   const rb = section(f.text, "Review of last week");
   const wp = section(f.text, "What happened");
+  const plan = section(f.text, "Week plan");
+  const wins = section(f.text, "Wins this week");
+  const goals = section(f.text, "Progress toward Goals 2027");
+  const sec = (title, body, open, cls = "") => body ? `<details class="refl-sec"${open ? " open" : ""}><summary>${title}</summary><div class="md ${cls}">${md(body)}</div></details>` : "";
   box.innerHTML =
+    sec("Week plan", plan, true, "wp") +
+    sec("Wins this week", wins, !plan) +
+    sec("Progress toward Goals 2027", goals, false) +
     (rb ? `<details class="md"><summary class="mut">Review of last week</summary>${md(rb)}</details>` : "") +
     (wp ? `<details class="md"><summary class="mut">What happened</summary>${md(wp)}</details>` : "") +
+    (qs.length ? '<h2 style="margin-top:14px">Questions</h2>' : "") +
     (qs.length ? qs.map((q, n) => {
       const m = q.question.match(/^\*\*(.+?)\*\*\s*(.*)$/);
       return `<div class="q"><div class="md"><b>${n + 1}. ${inline(m ? m[1] : q.question)}</b></div>
@@ -846,6 +858,29 @@ async function loadReflexion() {
         <div class="row"><button data-save="${q.line}">Save answer</button></div><div class="saved" id="ok-${q.line}"></div></div>`;
     }).join("") : '<p class="mut">This reflection has no answer fields.</p>');
   box.querySelectorAll("button[data-save]").forEach(b => b.onclick = () => saveAnswer(+b.dataset.save, b));
+  markToday(box);
+}
+// Week plan: "### Wed 02.12." headings; highlight today and show today's block on the Today tab
+function markToday(el) {
+  const d = ddmm();
+  el.querySelectorAll(".wp h3").forEach(h => h.classList.toggle("now", h.textContent.includes(d)));
+}
+async function loadWeekToday() {
+  try {
+    const rd = await listFirst(P.reflection);
+    const files = rd.files.map(f => f.name).filter(n => /^\d{4}-W\d{2}\.md$/.test(n)).sort();
+    if (!files.length) return;
+    const f = await readFile(`${rd.dir}/${files[files.length - 1]}`);
+    const plan = f ? section(f.text, "Week plan") : "";
+    const d = ddmm();
+    const lines = plan.split("\n");
+    const i = lines.findIndex(l => /^###\s/.test(l) && l.includes(d));
+    let block = "";
+    if (i >= 0) { let j = i + 1; while (j < lines.length && !/^###\s/.test(lines[j])) j++; block = lines.slice(i + 1, j).join("\n").trim(); }
+    else block = lines.find(l => l.includes(d)) || "";
+    $("#wp-card").classList.toggle("hidden", !block);
+    if (block) { $("#wp-today").innerHTML = md(block); $("#wp-src").textContent = `From the week plan in ${files[files.length - 1].replace(".md", "")} (Reflection tab)`; }
+  } catch {}
 }
 async function saveAnswer(lineNo, btn) {
   const ta = $(`textarea[data-line="${lineNo}"]`);
