@@ -2,6 +2,9 @@
 
 Small web app (PWA) for the vault. Reads and writes directly into `philipp-wirt/digital-mind` via the GitHub API. No server of its own.
 
+## Look (version 11, "Aurora")
+Dark glass cards on a slowly drifting aurora background whose colours follow the time of day (morning warm, afternoon cyan, evening violet), with a greeting to match. Floating dock with a sliding pill, the reload orb, a rotating gradient rim around the top 3, ticks that spark (with a haptic tap on iOS 18+), toasts that drop from the top like a little island, numbers that count up and bars that grow in. All motion is off with Reduce Motion. The look lives in the `<style>` block and the small "Look and feel" script at the end of `index.html`; it holds no data logic.
+
 ## Features
 - **Today:** briefing from the daily note (`05 Journal/YYYY-MM-DD.md`, section `## Briefing`), what was done and noted today, todos, open intake questions.
 - **Top 3:** the briefing's numbered top 3 as a card with tick boxes (writes `- ✅ ⭐ … (HH:MM)` under `## Today`). When all three are done the card turns into "Day won" with the streak, and the other todos become "Bonus".
