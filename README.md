@@ -9,6 +9,7 @@ Small web app (PWA) for the vault. Reads and writes directly into `philipp-wirt/
 - **Sport:** today's session from the training plan note (with the exercises), the phase, sport events from the calendar, this week vs plan (runs, long run, easy/hard sessions, strength), recent sessions with heart rate and zone bars, the week plan, and "Add workout".
 - **Workout:** sport, km, minutes, Ø/max heart rate, start time (→ `- 🏃 Run 10.2 km, 52 min, Ø 142 bpm, start 18:05 (HH:MM)` under `## Today`). Imports of the same workout are not counted twice.
 - **Capture:** Done, New, Workout (→ `00 Inbox/Inbox.md`), Thought, Photo (→ `00 Inbox/Images/`, shrunk to 1600 px).
+- **Quiz:** flashcards from the vault's `… Flashcards.md` notes (practice with Leitner boxes, exam simulation). Results go to `.obsidian/digitalmind-quiz.json` after each quiz (per card and per deck/topic) and are restored from there on a new device; `dm.py context morning` turns them into an `## Exam prep` part.
 - **Reflection:** newest weekly reflection, answers go directly into the `**Answer:**` lines.
 - **New briefing (with mail):** starts `.github/workflows/briefing-now.yml`, which triggers the Claude morning briefing routine via its API trigger (secrets `ROUTINE_FIRE_URL`, `ROUTINE_FIRE_TOKEN`). The app waits until the new briefing is in the daily note.
 - **Quick update without Claude:** starts `.github/workflows/evening-briefing.yml` (events, deadlines, top 3).

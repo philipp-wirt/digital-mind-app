@@ -414,6 +414,7 @@ async function loadHeute() {
     $("#heute").innerHTML = h.length ? h.map(([n, s]) => `<h3>${n}</h3>${md(s)}`).join("") : '<p class="mut">Nothing yet.</p>';
     loadImages($("#heute"));
   }
+  autoEvening(j);
   renderTop3(j);
   loadTodos(j);
   loadWeekToday();
@@ -433,6 +434,19 @@ async function dispatch(key, inputs) {
 }
 const note = t => { $("#briefing-note").textContent = t; };
 function dispatchError(e) { note(e.status === 403 ? "The token may not start workflows (permission \"Actions: Read and write\" is missing)." : e.message); }
+// Backup trigger for the evening briefing (GitHub drops many scheduled runs): opening the app from 21:30
+// to midnight without a proper evening briefing today (none, or one from before 21:00) starts the Action once per day.
+function autoEvening(j) {
+  const p = parts(), t = today(), hm = p.hour + p.minute;
+  if (hm < "2130" || hm >= "2400" || store.get("eb.auto") === t || !cfg().token) return;
+  const ab = j ? section(j.text, "Evening Briefing") : "", m = /created at (\d\d):/.exec(ab);
+  const early = m && m[1] < "21"; // written in the afternoon or by an early run: refresh it
+  if (ab && ab.trim() !== "-" && !early) return;
+  store.set("eb.auto", t);
+  dispatch("evening", { force: early ? "true" : "false" })
+    .then(r => { if (r !== null) note("Evening briefing had not run yet, started it. It appears here in one to two minutes (↻)."); })
+    .catch(() => {});
+}
 // Smart briefing: a GitHub Action triggers the Claude routine, the app waits until ## Briefing changes.
 const BTN = "New briefing (with mail)";
 let warte = null;
@@ -979,11 +993,72 @@ $("#send").onclick = async () => {
 
 // ---------- Quiz (flashcards from "… Flashcards.md" notes in the vault) ----------
 // Format: "## Topic", "### Question", options "- [ ] wrong" / "- [x] right", "> explanation";
-// a card without options is a flip card. Decks are cached on the device for offline use,
-// progress (Leitner boxes) stays on the device as well.
+// a card without options is a flip card. Decks are cached on the device for offline use.
+// Leitner boxes live on the device (`q.<id>`) and are synced to .obsidian/digitalmind-quiz.json
+// (per card and per deck/topic) after each quiz, so briefings see weak topics (tools/dm.py).
+// Answers not yet saved wait in `q.pending` and are sent with the next quiz or app start.
+const QUIZ_FILE = ".obsidian/digitalmind-quiz.json";
 const Q = { decks: [], cards: [], run: [], i: 0, score: 0, exam: false, t0: 0, timer: null };
 function qKey(c) { let h = 0; for (const ch of c.deck + c.q) h = (h * 31 + ch.charCodeAt(0)) | 0; return "q." + h; }
 function qBox(c) { return +store.get(qKey(c), "0"); }
+const qId = c => qKey(c).slice(2);  // stable card id = hash of deck name + question (tools/dm.py computes the same)
+function qPending() { try { return JSON.parse(store.get("q.pending", "{}")) || {}; } catch { return {}; } }
+function qRecord(c, ok) {
+  const p = qPending(), id = qId(c), e = p[id] || { deck: c.deck, topic: c.topic, seen: 0, correct: 0 };
+  Object.assign(e, { box: qBox(c), seen: e.seen + 1, correct: e.correct + (ok ? 1 : 0), last: today() });
+  p[id] = e; store.set("q.pending", JSON.stringify(p));
+}
+function deckStats(d, cards) {
+  const s = { exam: d.exam, cards: d.cards.length, seen: 0, last: "", topics: {} };
+  for (const c of d.cards) {
+    const t = s.topics[c.topic] = s.topics[c.topic] || { cards: 0, seen: 0, answers: 0, correct: 0, boxes: [0, 0, 0, 0, 0, 0] };
+    t.cards++; const r = cards[qId(c)]; if (!r) continue;
+    t.seen++; s.seen++; t.answers += r.seen; t.correct += r.correct; t.boxes[Math.min(5, Math.max(0, r.box | 0))]++;
+    if (r.last > s.last) s.last = r.last;
+  }
+  return s;
+}
+// Adds the pending answers to the vault file (fn runs again on each editFile retry, so deltas count once).
+function mergeQuiz(text, pend) {
+  const j = text.trim() ? JSON.parse(text) : {};  // unreadable file: throw, never overwrite it
+  j.version = 1; j.cards = j.cards || {}; j.decks = j.decks || {};
+  for (const [id, e] of Object.entries(pend)) {
+    const r = j.cards[id] || { seen: 0, correct: 0 };
+    j.cards[id] = { deck: e.deck, topic: e.topic, box: e.box, seen: (r.seen || 0) + e.seen, correct: (r.correct || 0) + e.correct, last: e.last || r.last || "" };
+  }
+  for (const d of Q.decks) j.decks[d.name] = deckStats(d, j.cards);
+  j.updated = `${today()} ${hhmm()}`;
+  return JSON.stringify(j, null, 1) + "\n";
+}
+let qLock = Promise.resolve();  // one sync at a time, so no answer is added twice
+function qSync() { const r = qLock.then(qSyncNow, qSyncNow); qLock = r.catch(() => {}); return r; }
+async function qSyncNow() {
+  const pend = qPending(); if (!Object.keys(pend).length || !cfg().token) return null;
+  await editFile(QUIZ_FILE, t => mergeQuiz(t, pend), `App: quiz ${today()}`);
+  const now = qPending();  // drop what was sent, keep answers given meanwhile
+  for (const [id, e] of Object.entries(pend)) {
+    const n = now[id]; if (!n) continue;
+    n.seen -= e.seen; n.correct -= e.correct;
+    if (n.seen <= 0) delete now[id];
+  }
+  store.set("q.pending", JSON.stringify(now));
+  return true;
+}
+// After loading the decks: boxes from the vault file win over the device (new phone, reinstall),
+// except answers still pending. Boxes from before the sync existed are uploaded once.
+async function qSeed() {
+  let j = null;
+  try { const f = await readFile(QUIZ_FILE); j = f ? JSON.parse(f.text) : {}; } catch { return; }
+  const cards = j.cards || {}, pend = qPending();
+  for (const d of Q.decks) for (const c of d.cards) {
+    const id = qId(c), r = cards[id];
+    if (pend[id]) continue;
+    if (r) store.set(qKey(c), String(r.box | 0));
+    else if (qBox(c) > 0) pend[id] = { deck: c.deck, topic: c.topic, box: qBox(c), seen: 0, correct: 0, last: "" };
+  }
+  store.set("q.pending", JSON.stringify(pend));
+  try { await qSync(); } catch {}
+}
 function parseDeck(text, deck) {
   const cards = []; let topic = "", c = null;
   for (const raw of text.replace(/^---\n[\s\S]*?\n---\n/, "").split("\n")) {
@@ -1016,6 +1091,7 @@ async function loadDecks() {
   }
   $("#q-deck").innerHTML = Q.decks.map((d, i) => `<option value="${i}">${esc(d.name)} (${d.cards.length})</option>`).join("") || "<option>No flashcards found</option>";
   const last = store.get("q.deck", "0"); if (Q.decks[last]) $("#q-deck").value = last;
+  await qSeed();
   fillTopics();
 }
 function curDeck() { return Q.decks[+$("#q-deck").value]; }
@@ -1043,7 +1119,7 @@ function startQuiz(exam) {
   renderCard();
 }
 function qTime() { const left = Q.run.length * 60 - Math.floor((Date.now() - Q.t0) / 1000); return left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left` : "time is up"; }
-function grade(c, ok) { store.set(qKey(c), String(ok ? Math.min(qBox(c) + 1, 5) : 0)); if (ok) Q.score++; }
+function grade(c, ok) { store.set(qKey(c), String(ok ? Math.min(qBox(c) + 1, 5) : 0)); qRecord(c, ok); if (ok) Q.score++; }
 function renderCard() {
   const box = $("#quiz-card");
   if (Q.i >= Q.run.length) return endQuiz();
@@ -1082,7 +1158,8 @@ function endQuiz() {
     extra = `<p>Exam simulation: <b>${pts}</b> · ${Math.round((Date.now() - Q.t0) / 60000)} min</p>` +
       (Q.wrong.length ? "<h2>Review</h2>" + Q.wrong.map(c => `<div class="q"><b>${inline(c.q)}</b><div>✓ ${inline((c.opts.find(o => o.ok) || {}).text || "")}</div>${c.expl.length ? `<div class="md mut">${md(c.expl.join("\n"))}</div>` : ""}</div>`).join("") : "");
   }
-  $("#quiz-card").innerHTML = `<div class="qtext">Done: ${Q.score} of ${n} right</div>${extra}<div class="row"><button id="q-back">Back</button></div>`;
+  $("#quiz-card").innerHTML = `<div class="qtext">Done: ${Q.score} of ${n} right</div>${extra}<p class="mut" id="q-sync"></p><div class="row"><button id="q-back">Back</button></div>`;
+  if (Object.keys(qPending()).length) { $("#q-sync").textContent = "Saving results …"; qSync().then(r => { const el = $("#q-sync"); if (el) el.textContent = r ? "Results saved to the vault ✓" : ""; }, e => { const el = $("#q-sync"); if (el) el.textContent = `Not saved yet (${e.message}), retried next time.`; }); }
   $("#q-back").onclick = () => { $("#quiz-card").classList.add("hidden"); $("#quiz-setup").classList.remove("hidden"); fillTopics(); };
 }
 $("#q-practice").onclick = () => startQuiz(false);
